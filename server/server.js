@@ -1,7 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import dns from "dns";
-
+import { razorpayWebhook } from "./controllers/orderControllers.js";
 import connectDB from "./config/db.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -10,11 +10,15 @@ import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import analyticsRoutes from "./routes/analyticsRoutes.js";
 import storeSettingsRoutes from "./routes/storeSettingsRoutes.js";
-
 import cookieParser from "cookie-parser";
 import cors from "cors";
-
 import User from "./models/userModel.js";
+
+
+
+
+
+
 
 dotenv.config();
 
@@ -23,8 +27,16 @@ dns.setServers(["8.8.8.8"]);
 
 const app = express();
 
-// Middleware
+// Razorpay Webhook Route
+app.post(
+    "/razorpay/webhook",
+    express.raw({ type: "application/json" }),
+    razorpayWebhook
+);
+
+// JSON Middleware
 app.use(express.json());
+
 
 const allowedOrigins = [
     "http://localhost:5173",

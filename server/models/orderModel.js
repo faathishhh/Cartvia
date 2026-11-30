@@ -65,8 +65,22 @@ const orderSchema = new mongoose.Schema(
 
         paymentMethod: {
             type: String,
-            enum: ["COD"],
+            enum: ["COD", "Razorpay"],
             default: "COD",
+        },
+        razorpayOrderId: {
+            type: String,
+            default: null,
+        },
+
+        razorpayPaymentId: {
+            type: String,
+            default: null,
+        },
+
+        razorpaySignature: {
+            type: String,
+            default: null,
         },
 
         paymentStatus: {

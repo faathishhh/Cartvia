@@ -21,6 +21,7 @@ const Checkout = () => {
     const [cartItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [placingOrder, setPlacingOrder] = useState(false);
+    const [detectingLocation, setDetectingLocation] = useState(false);
 
     const [address, setAddress] = useState({
         fullName: "",
@@ -65,6 +66,89 @@ const Checkout = () => {
     useEffect(() => {
         fetchCart();
     }, []);
+
+
+    // Detect Current Location
+    const handleGetCurrentLocation = () => {
+
+        if (!navigator.geolocation) {
+            toast.error("Geolocation is not supported by your browser");
+            return;
+        }
+
+        setDetectingLocation(true);
+
+        navigator.geolocation.getCurrentPosition(
+
+            async (position) => {
+
+                try {
+
+                    const { latitude, longitude } = position.coords;
+
+                    const res = await fetch(
+                        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+                    );
+
+                    if (!res.ok) {
+                        throw new Error("Unable to detect address");
+                    }
+
+                    const data = await res.json();
+
+                    setAddress((prev) => ({
+                        ...prev,
+                        street: [
+                            data.locality,
+                            data.principalSubdivisionCode
+                        ].filter(Boolean).join(", ") || data.locality || prev.street,
+
+                        city: data.city || data.locality || prev.city,
+
+                        state: data.principalSubdivision || prev.state,
+
+                        pincode: data.postcode || prev.pincode,
+
+                        country: data.countryName || prev.country,
+                    }));
+
+                    toast.success("Location detected successfully!");
+
+                } catch (error) {
+
+                    toast.error(error.message || "Unable to get address");
+
+                } finally {
+
+                    setDetectingLocation(false);
+
+                }
+            },
+
+            (error) => {
+
+                setDetectingLocation(false);
+
+                if (error.code === 1) {
+                    toast.error("Please allow location access in your browser");
+                } else if (error.code === 2) {
+                    toast.error("Location is currently unavailable");
+                } else if (error.code === 3) {
+                    toast.error("Location request timed out");
+                } else {
+                    toast.error("Unable to detect your location");
+                }
+
+            },
+
+            {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0,
+            }
+
+        );
+    };
 
     // Handle Address Changes
     const handleChange = (e) => {
@@ -171,6 +255,19 @@ const Checkout = () => {
                             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
 
                                 <div className="flex items-center gap-3 mb-7">
+
+                                    <button
+                                        type="button"
+                                        onClick={handleGetCurrentLocation}
+                                        disabled={detectingLocation}
+                                        className="mb-6 flex w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 font-semibold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        <MapPin size={19} />
+
+                                        {detectingLocation
+                                            ? "Detecting Your Location..."
+                                            : "Use My Current Location"}
+                                    </button>
 
                                     <div className="bg-violet-100 p-3 rounded-xl">
                                         <MapPin className="text-violet-700" size={22} />
@@ -321,6 +418,7 @@ const Checkout = () => {
                             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mt-6">
 
                                 <div className="flex items-center gap-3 mb-5">
+
 
                                     <div className="bg-green-100 p-3 rounded-xl">
                                         <CreditCard className="text-green-700" size={22} />
