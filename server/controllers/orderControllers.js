@@ -167,15 +167,27 @@ export const createRazorpayOrder = async (req, res) => {
         }
 
         const orderItems = cart.items.map((item) => {
+
             if (!item.product) {
                 throw new Error("Product not found");
             }
 
+            const product = item.product;
+
+            const price =
+                item.price ??
+                (
+                    product.discountPrice != null &&
+                        product.discountPrice < product.price
+                        ? product.discountPrice
+                        : product.price
+                );
+
             return {
-                product: item.product._id,
-                productName: item.product.name,
-                image: item.product.image,
-                price: item.product.price,
+                product: product._id,
+                productName: product.productName,
+                image: product.images?.[0] || "",
+                price: price,
                 quantity: item.quantity,
             };
         });

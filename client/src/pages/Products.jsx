@@ -159,6 +159,7 @@ const Products = () => {
     };
 
     // Add to cart
+    // Add to cart
     const handleAddToCart = async (product) => {
 
         if (product.stock === 0) {
@@ -182,17 +183,20 @@ const Products = () => {
                 credentials: "include",
                 body: JSON.stringify({
                     id: product._id,
-                    price: price
+                    price: price,
                 }),
             });
 
             const data = await res.json();
 
-            if (!res.ok) {
+            if (!res.ok || !data.success) {
                 throw new Error(
                     data.message || "Failed to add product"
                 );
             }
+
+            // Update Navbar cart count immediately
+            window.dispatchEvent(new Event("cartUpdated"));
 
             toast.success(
                 `${product.productName} added to cart!`
@@ -274,8 +278,8 @@ const Products = () => {
                                 key={item}
                                 onClick={() => handleCategoryChange(item)}
                                 className={`px-5 py-2.5 rounded-xl font-semibold transition ${category.toLowerCase() === item.toLowerCase()
-                                        ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
-                                        : "bg-white text-gray-600 hover:bg-violet-100"
+                                    ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
+                                    : "bg-white text-gray-600 hover:bg-violet-100"
                                     }`}
                             >
                                 {item}

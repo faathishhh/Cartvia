@@ -1,14 +1,14 @@
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
 
 import {
     ArrowLeft,
     MapPin,
     Truck,
     ShieldCheck,
-    ShoppingBag,
     CreditCard,
-    CheckCircle,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -23,6 +23,10 @@ const Checkout = () => {
     const [placingOrder, setPlacingOrder] = useState(false);
     const [detectingLocation, setDetectingLocation] = useState(false);
 
+    // Payment Method
+    const [paymentMethod, setPaymentMethod] = useState("COD");
+
+    // Delivery Address
     const [address, setAddress] = useState({
         fullName: "",
         phone: "",
@@ -68,6 +72,21 @@ const Checkout = () => {
     }, []);
 
 
+    const loadRazorpay = () => {
+        return new Promise((resolve) => {
+            const script = document.createElement("script");
+
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+
+            document.body.appendChild(script);
+        });
+    };
+
+
+
     // Detect Current Location
     const handleGetCurrentLocation = () => {
 
@@ -98,6 +117,7 @@ const Checkout = () => {
 
                     setAddress((prev) => ({
                         ...prev,
+
                         street: [
                             data.locality,
                             data.principalSubdivisionCode
@@ -170,6 +190,7 @@ const Checkout = () => {
 
     const totalAmount = subtotal + deliveryCharge;
 
+    // Format Price
     const formatPrice = (price) => {
         return `₹${Number(price || 0).toLocaleString("en-IN")}`;
     };
@@ -177,42 +198,145 @@ const Checkout = () => {
     // Place Order
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
-
         try {
             setPlacingOrder(true);
 
-            const res = await fetch(`${API_URL}/orders`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                credentials: "include",
-                body: JSON.stringify({
-                    shippingAddress: address,
-                }),
-            });
+            // CASH ON DELIVERY
+            if (paymentMethod === "COD") {
+                const { data } = await axios.post(
+                    `${API_URL}/orders`,
+                    {
+                        shippingAddress: address,
+                    },
+                    {
+                        withCredentials: true,
+                    }
+                );
 
-            const data = await res.json();
+                if (data.success) {
+                    toast.success("Order placed successfully!");
 
-            if (!res.ok) {
-                throw new Error(data.message || "Unable to place order");
+                    navigate("/order-success", {
+                        state: { order: data.order },
+                    });
+                }
+
+                return;
             }
 
-            toast.success("Order placed successfully!");
+            // ONLINE PAYMENT - LOAD RAZORPAY
+            const isLoaded = await loadRazorpay();
 
-            navigate("/order-success", {
-                state: {
-                    order: data.order,
+            if (!isLoaded) {
+                toast.error("Unable to load Razorpay. Please try again.");
+                return;
+            }
+
+            // CREATE RAZORPAY ORDER
+            const { data } = await axios.post(
+                `${API_URL}/razorpay/create-order`,
+                {
+                    shippingAddress: address,
                 },
+                {
+                    withCredentials: true,
+                }
+            );
+
+            if (!data.success) {
+                toast.error("Unable to create payment order.");
+                return;
+            }
+
+            // RAZORPAY OPTIONS
+            const options = {
+                key: data.keyId,
+                amount: data.razorpayOrder.amount,
+                currency: data.razorpayOrder.currency,
+
+                name: "CARTVIA",
+                description: "Order Payment",
+
+                order_id: data.razorpayOrder.id,
+
+                prefill: {
+                    name: address.fullName,
+                    contact: address.phone,
+                },
+
+                theme: {
+                    color: "#7c3aed",
+                },
+
+                handler: async function (response) {
+                    try {
+                        const verification = await axios.post(
+                            `${API_URL}/razorpay/verify-payment`,
+                            response,
+                            {
+                                withCredentials: true,
+                            }
+                        );
+
+                        if (verification.data.success) {
+                            window.dispatchEvent(new Event("cartUpdated"));
+
+                            toast.success("Payment successful!");
+
+                            navigate("/order-success", {
+                                state: {
+                                    order: verification.data.order,
+                                },
+                            });
+                        }
+
+                    } catch (error) {
+                        console.error("Payment verification error:", error);
+
+                        toast.error(
+                            error.response?.data?.message ||
+                            "Payment verification failed."
+                        );
+
+                    } finally {
+                        setPlacingOrder(false);
+                    }
+                },
+
+                
+                modal: {
+                    ondismiss: function () {
+                        setPlacingOrder(false);
+                    },
+                },
+            };
+
+            const razorpay = new window.Razorpay(options);
+
+            razorpay.on("payment.failed", function (response) {
+                toast.error(
+                    response.error.description || "Payment failed."
+                );
             });
 
+            razorpay.open();
+
         } catch (error) {
-            toast.error(error.message);
+            console.error("Order error:", error);
+
+            toast.error(
+                error.response?.data?.message ||
+                "Something went wrong. Please try again."
+            );
+
         } finally {
             setPlacingOrder(false);
         }
     };
 
+
+
+    // Loading Screen
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -419,7 +543,6 @@ const Checkout = () => {
 
                                 <div className="flex items-center gap-3 mb-5">
 
-
                                     <div className="bg-green-100 p-3 rounded-xl">
                                         <CreditCard className="text-green-700" size={22} />
                                     </div>
@@ -436,27 +559,79 @@ const Checkout = () => {
 
                                 </div>
 
-                                <div className="border-2 border-violet-500 bg-violet-50 rounded-xl p-4 flex items-center justify-between">
+                                <div className="space-y-4">
 
-                                    <div className="flex items-center gap-3">
+                                    {/* Cash on Delivery */}
 
-                                        <div className="w-5 h-5 rounded-full border-2 border-violet-600 flex items-center justify-center">
-                                            <div className="w-2.5 h-2.5 rounded-full bg-violet-600"></div>
+                                    <label
+                                        className={`flex items-center justify-between border-2 rounded-xl p-4 cursor-pointer transition ${paymentMethod === "COD"
+                                            ? "border-violet-500 bg-violet-50"
+                                            : "border-gray-200 hover:border-violet-300"
+                                            }`}
+                                    >
+
+                                        <div className="flex items-center gap-3">
+
+                                            <input
+                                                type="radio"
+                                                name="paymentMethod"
+                                                value="COD"
+                                                checked={paymentMethod === "COD"}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                                className="accent-violet-600 w-5 h-5"
+                                            />
+
+                                            <div>
+                                                <p className="font-semibold text-gray-800">
+                                                    Cash on Delivery
+                                                </p>
+
+                                                <p className="text-sm text-gray-500">
+                                                    Pay when your order arrives.
+                                                </p>
+                                            </div>
+
                                         </div>
 
-                                        <div>
-                                            <p className="font-semibold text-gray-800">
-                                                Cash on Delivery
-                                            </p>
+                                        <Truck className="text-violet-600" size={22} />
 
-                                            <p className="text-sm text-gray-500">
-                                                Pay when your order arrives.
-                                            </p>
+                                    </label>
+
+                                    {/* Razorpay */}
+
+                                    <label
+                                        className={`flex items-center justify-between border-2 rounded-xl p-4 cursor-pointer transition ${paymentMethod === "Razorpay"
+                                            ? "border-violet-500 bg-violet-50"
+                                            : "border-gray-200 hover:border-violet-300"
+                                            }`}
+                                    >
+
+                                        <div className="flex items-center gap-3">
+
+                                            <input
+                                                type="radio"
+                                                name="paymentMethod"
+                                                value="Razorpay"
+                                                checked={paymentMethod === "Razorpay"}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                                className="accent-violet-600 w-5 h-5"
+                                            />
+
+                                            <div>
+                                                <p className="font-semibold text-gray-800">
+                                                    Online Payment
+                                                </p>
+
+                                                <p className="text-sm text-gray-500">
+                                                    Pay securely using Razorpay.
+                                                </p>
+                                            </div>
+
                                         </div>
 
-                                    </div>
+                                        <ShieldCheck className="text-green-600" size={23} />
 
-                                    <CheckCircle className="text-violet-600" />
+                                    </label>
 
                                 </div>
 
@@ -515,6 +690,7 @@ const Checkout = () => {
 
                                     <div className="flex justify-between text-gray-500">
                                         <span>Subtotal</span>
+
                                         <span className="font-semibold text-gray-800">
                                             {formatPrice(subtotal)}
                                         </span>
@@ -522,6 +698,7 @@ const Checkout = () => {
 
                                     <div className="flex justify-between text-gray-500">
                                         <span>Delivery</span>
+
                                         <span className="font-semibold text-gray-800">
                                             {deliveryCharge === 0
                                                 ? "FREE"
@@ -530,6 +707,7 @@ const Checkout = () => {
                                     </div>
 
                                     <div className="border-t border-gray-200 pt-4 flex justify-between">
+
                                         <span className="font-bold text-gray-900">
                                             Total
                                         </span>
@@ -537,6 +715,7 @@ const Checkout = () => {
                                         <span className="text-2xl font-bold text-violet-600">
                                             {formatPrice(totalAmount)}
                                         </span>
+
                                     </div>
 
                                 </div>
@@ -547,8 +726,10 @@ const Checkout = () => {
                                     className="w-full mt-7 bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white py-4 rounded-xl font-semibold transition"
                                 >
                                     {placingOrder
-                                        ? "Placing Order..."
-                                        : "Place Order"}
+                                        ? "Processing..."
+                                        : paymentMethod === "COD"
+                                            ? "Place Order"
+                                            : `Pay ${formatPrice(totalAmount)}`}
                                 </button>
 
                                 <div className="mt-6 space-y-4">

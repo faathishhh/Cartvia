@@ -84,38 +84,59 @@ const Cart = () => {
 
     const handleRemoveFromCart = async (prodId) => {
         try {
-            const res = await fetch(`${API_URL}/cart/${prodId}`, { method: "DELETE", credentials: "include" })
-            const data = await res.json()
-            console.log(data);
-            toast.success("Item removed from cart")
-            setCartItems(data.cartItems)
-            fetchCart()
+            const res = await fetch(`${API_URL}/cart/${prodId}`, {
+                method: "DELETE",
+                credentials: "include",
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || "Unable to remove item");
+            }
+
+            toast.success("Item removed from cart");
+
+            await fetchCart();
+
+            window.dispatchEvent(new Event("cartUpdated"));
 
         } catch (error) {
             console.log(error);
-
-
+            toast.error(error.message);
         }
-    }
+    };
 
-    useEffect(() => {
-        fetchCart()
-    }, [])
+    
 
 
     //update quantity
 
     const handleUpdateQuantity = async (prodId, action) => {
         try {
-            const res = await fetch(`${API_URL}/cart/${prodId}/${action}`, { method: "PUT", credentials: "include" })
-            const data = await res.json()
-            console.log(data);
-            fetchCart()
+            const res = await fetch(
+                `${API_URL}/cart/${prodId}/${action}`,
+                {
+                    method: "PUT",
+                    credentials: "include",
+                }
+            );
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || "Unable to update quantity");
+            }
+
+            await fetchCart();
+
+            window.dispatchEvent(new Event("cartUpdated"));
 
         } catch (error) {
-
+            console.log(error);
+            toast.error(error.message);
         }
-    }
+    };
 
 
     // Format currency

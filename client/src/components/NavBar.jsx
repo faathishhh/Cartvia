@@ -58,7 +58,7 @@ const NavBar = () => {
 
         if (!loading && user?.role === "user") {
             fetchCartCount();
-        } else {
+        } else if (!loading) {
             setCartCount(0);
         }
 
@@ -76,6 +76,7 @@ const NavBar = () => {
 
     }, [user, loading]);
 
+    
 
     // Logout functionality
     const handleLogout = async () => {

@@ -267,10 +267,6 @@ const ProductDetails = () => {
         }
 
         try {
-
-            console.log("Adding product:", product._id);
-            console.log("Price:", finalPrice);
-
             const res = await fetch(`${API_URL}/add-to-cart`, {
                 method: "POST",
                 headers: {
@@ -279,34 +275,28 @@ const ProductDetails = () => {
                 credentials: "include",
                 body: JSON.stringify({
                     id: product._id,
-                    price: finalPrice
+                    price: finalPrice,
+                    quantity: quantity,
                 }),
             });
 
             const data = await res.json();
 
-            console.log("Response status:", res.status);
-            console.log("Backend response:", data);
-
             if (!res.ok || !data.success) {
-                setMessage(data.message || data.error || "Unable to add product");
+                setMessage(data.message || "Unable to add product");
                 return;
             }
 
             setMessage("Product added to cart successfully!");
 
-            // Update Navbar cart count immediately
+            // Update navbar cart count
             window.dispatchEvent(new Event("cartUpdated"));
 
         } catch (error) {
-
             console.error("Add to Cart Error:", error);
             setMessage(error.message);
-
         }
-
     };
-
 
     return (
 
