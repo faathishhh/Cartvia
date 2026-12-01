@@ -29,6 +29,7 @@ const ProductDetails = () => {
 
     // Product states
     const [product, setProduct] = useState(null);
+    const [allProducts, setAllProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -73,7 +74,11 @@ const ProductDetails = () => {
                 );
             }
 
-            const selectedProduct = (data.products || []).find(
+            const products = data.products || [];
+
+            setAllProducts(products);
+
+            const selectedProduct = products.find(
                 (item) => item._id === id
             );
 
@@ -147,6 +152,46 @@ const ProductDetails = () => {
         fetchProduct();
         fetchReviews();
     }, [fetchProduct, fetchReviews]);
+
+    // =====================================
+    // SAVE RECENTLY VIEWED PRODUCTS
+    // =====================================
+
+    useEffect(() => {
+        if (!product || !product._id) return;
+
+        const savedProducts = JSON.parse(
+            localStorage.getItem("cartviaRecentlyViewed") || "[]"
+        );
+
+        // Remove the product if it already exists
+        const filteredProducts = savedProducts.filter(
+            (item) => item._id !== product._id
+        );
+
+        // Add the current product to the beginning
+        const updatedProducts = [
+            {
+                _id: product._id,
+                productName: product.productName,
+                brand: product.brand,
+                category: product.category,
+                images: product.images,
+                price: product.price,
+                discountPrice: product.discountPrice,
+                ratings: product.ratings,
+                numReviews: product.numReviews,
+                isFeatured: product.isFeatured,
+            },
+            ...filteredProducts,
+        ].slice(0, 6);
+
+        localStorage.setItem(
+            "cartviaRecentlyViewed",
+            JSON.stringify(updatedProducts)
+        );
+
+    }, [product]);
 
     // =========================================
     // FETCH WISHLIST STATUS
@@ -618,6 +663,19 @@ const ProductDetails = () => {
         : 0;
 
     // =========================================
+    // RELATED PRODUCTS
+    // =========================================
+
+    const relatedProducts = allProducts
+        .filter(
+            (item) =>
+                item._id !== product._id &&
+                item.category === product.category &&
+                item.stock > 0
+        )
+        .slice(0, 4);
+
+    // =========================================
     // JSX
     // =========================================
 
@@ -699,8 +757,8 @@ const ProductDetails = () => {
                                     key={index}
                                     onClick={() => setSelectedImage(image)}
                                     className={`w-24 h-24 rounded-xl overflow-hidden border-2 transition ${selectedImage === image
-                                            ? "border-violet-600"
-                                            : "border-gray-200"
+                                        ? "border-violet-600"
+                                        : "border-gray-200"
                                         }`}
                                 >
                                     <img
@@ -789,8 +847,8 @@ const ProductDetails = () => {
                                         key={color}
                                         onClick={() => setSelectedColor(color)}
                                         className={`px-5 py-2 rounded-lg border text-sm transition ${selectedColor === color
-                                                ? "border-violet-600 bg-violet-50 text-violet-700"
-                                                : "border-gray-200 hover:border-violet-400"
+                                            ? "border-violet-600 bg-violet-50 text-violet-700"
+                                            : "border-gray-200 hover:border-violet-400"
                                             }`}
                                     >
                                         {color}
@@ -815,8 +873,8 @@ const ProductDetails = () => {
                                         key={size}
                                         onClick={() => setSelectedSize(size)}
                                         className={`px-5 py-2 rounded-lg border text-sm transition ${selectedSize === size
-                                                ? "border-violet-600 bg-violet-50 text-violet-700"
-                                                : "border-gray-200 hover:border-violet-400"
+                                            ? "border-violet-600 bg-violet-50 text-violet-700"
+                                            : "border-gray-200 hover:border-violet-400"
                                             }`}
                                     >
                                         {size}
@@ -962,7 +1020,6 @@ const ProductDetails = () => {
 
                 <section className="bg-white rounded-3xl shadow-sm p-6 md:p-10 mt-10">
 
-                    {/* Review Heading */}
                     <div className="border-b border-gray-100 pb-6">
 
                         <h2 className="text-2xl md:text-3xl font-bold text-gray-900">
@@ -1113,7 +1170,6 @@ const ProductDetails = () => {
 
                                             {editingReviewId === review._id ? (
 
-                                                /* Edit Review */
                                                 <div className="space-y-4">
 
                                                     <div className="flex justify-between items-center">
@@ -1167,7 +1223,6 @@ const ProductDetails = () => {
 
                                             ) : (
 
-                                                /* Display Review */
                                                 <>
                                                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 
@@ -1234,6 +1289,101 @@ const ProductDetails = () => {
                     </div>
 
                 </section>
+
+                {/* ===================================== */}
+                {/* YOU MAY ALSO LIKE */}
+                {/* ===================================== */}
+
+                {relatedProducts.length > 0 && (
+                    <section className="mt-12">
+
+                        <div className="mb-7">
+
+                            <p className="text-violet-600 font-semibold uppercase tracking-wider text-sm">
+                                More to Explore
+                            </p>
+
+                            <h2 className="text-3xl font-bold text-gray-900 mt-2">
+                                You May Also Like
+                            </h2>
+
+                            <p className="text-gray-500 mt-2">
+                                Discover more products from {product.category}.
+                            </p>
+
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+                            {relatedProducts.map((item) => {
+
+                                const itemPrice =
+                                    item.discountPrice != null &&
+                                        item.discountPrice < item.price
+                                        ? item.discountPrice
+                                        : item.price;
+
+                                return (
+                                    <Link
+                                        to={`/products/${item._id}`}
+                                        key={item._id}
+                                        className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 group"
+                                    >
+
+                                        <div className="h-56 bg-gray-100 overflow-hidden">
+
+                                            {item.images?.[0] ? (
+                                                <img
+                                                    src={item.images[0]}
+                                                    alt={item.productName}
+                                                    className="w-full h-full object-contain p-5 group-hover:scale-105 transition duration-300"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                                    No image
+                                                </div>
+                                            )}
+
+                                        </div>
+
+                                        <div className="p-5">
+
+                                            <p className="text-xs text-violet-600 font-semibold uppercase">
+                                                {item.brand}
+                                            </p>
+
+                                            <h3 className="font-bold text-gray-800 mt-2 line-clamp-2">
+                                                {item.productName}
+                                            </h3>
+
+                                            <div className="flex items-center gap-2 mt-4">
+
+                                                <span className="text-lg font-bold text-violet-700">
+                                                    ₹{Number(itemPrice).toLocaleString("en-IN")}
+                                                </span>
+
+                                                {itemPrice < item.price && (
+                                                    <span className="text-sm text-gray-400 line-through">
+                                                        ₹{Number(item.price).toLocaleString("en-IN")}
+                                                    </span>
+                                                )}
+
+                                            </div>
+
+                                            <div className="mt-4 text-violet-600 font-semibold text-sm">
+                                                View Product →
+                                            </div>
+
+                                        </div>
+
+                                    </Link>
+                                );
+                            })}
+
+                        </div>
+
+                    </section>
+                )}
 
             </div>
 

@@ -94,6 +94,7 @@ const ProductCard = ({ product }) => {
         )
         : 0;
 
+
     return (
         <div className="group min-w-0">
 
@@ -225,6 +226,8 @@ const Home = () => {
 
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [recentlyViewed, setRecentlyViewed] = useState([]);
+
 
     const [loading, setLoading] = useState(true);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -332,6 +335,25 @@ const Home = () => {
 
     }, []);
 
+
+    // =====================================
+    // LOAD RECENTLY VIEWED PRODUCTS
+    // =====================================
+
+    useEffect(() => {
+        try {
+            const savedProducts = JSON.parse(
+                localStorage.getItem("cartviaRecentlyViewed") || "[]"
+            );
+
+            if (Array.isArray(savedProducts)) {
+                setRecentlyViewed(savedProducts);
+            }
+        } catch (error) {
+            console.error("Recently Viewed Error:", error);
+            setRecentlyViewed([]);
+        }
+    }, []);
     // =====================================
     // FEATURED PRODUCTS
     // =====================================
@@ -358,7 +380,7 @@ const Home = () => {
 
         <main className="bg-white text-gray-900">
 
-            
+
 
             <section
                 className="relative isolate min-h-[600px] overflow-hidden rounded-[28px] bg-cover bg-center sm:min-h-[650px] lg:min-h-[700px]"
@@ -845,6 +867,62 @@ const Home = () => {
                 )}
 
             </section>
+            {/* =====================================
+    RECENTLY VIEWED PRODUCTS
+===================================== */}
+
+            {recentlyViewed.length > 0 && (
+
+                <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 lg:pb-20">
+
+                    <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+
+                        <div>
+
+                            <div className="inline-flex items-center gap-2 text-violet-700">
+                                <RefreshCw size={17} />
+
+                                <p className="text-xs font-bold uppercase tracking-[3px]">
+                                    Pick up where you left off
+                                </p>
+                            </div>
+
+                            <h2 className="mt-3 text-3xl font-extrabold text-gray-900 sm:text-4xl">
+                                Recently Viewed
+                            </h2>
+
+                            <p className="mt-3 text-gray-500">
+                                Products you've explored recently.
+                            </p>
+
+                        </div>
+
+                        <Link
+                            to="/products"
+                            className="inline-flex items-center gap-2 font-bold text-violet-700 transition-all hover:gap-4"
+                        >
+                            Explore More
+                            <ArrowRight size={19} />
+                        </Link>
+
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-5 sm:gap-7 lg:grid-cols-4">
+
+                        {recentlyViewed.map((product) => (
+
+                            <ProductCard
+                                key={product._id}
+                                product={product}
+                            />
+
+                        ))}
+
+                    </div>
+
+                </section>
+
+            )}
 
             {/* =====================================
                 PROMOTIONAL BANNER
