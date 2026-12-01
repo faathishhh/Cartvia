@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
 
 import {
     ArrowRight,
@@ -20,6 +21,7 @@ import {
     Package,
     RefreshCw,
     PackageSearch,
+    GitCompareArrows,
 } from "lucide-react";
 
 import API_URL from "../config/api";
@@ -72,11 +74,19 @@ const ProductSkeleton = () => (
 // PRODUCT CARD
 // =====================================
 
-const ProductCard = ({ product }) => {
+const ProductCard = ({
+    product,
+    compareProducts,
+    onToggleCompare,
+}) => {
 
     const [imageError, setImageError] = useState(false);
 
     const image = product.images?.[0];
+
+    const isCompared = compareProducts.some(
+        (item) => item._id === product._id
+    );
 
     const hasDiscount =
         product.discountPrice != null &&
@@ -94,65 +104,86 @@ const ProductCard = ({ product }) => {
         )
         : 0;
 
-
     return (
         <div className="group min-w-0">
 
-            <Link
-                to={`/products/${product._id}`}
-                className="relative block overflow-hidden rounded-2xl bg-[#F5F3F9]"
-            >
+            <div className="relative">
 
-                <div className="aspect-[4/5] overflow-hidden">
+                <Link
+                    to={`/products/${product._id}`}
+                    className="relative block overflow-hidden rounded-2xl bg-[#F5F3F9]"
+                >
 
-                    {image && !imageError ? (
+                    <div className="aspect-[4/5] overflow-hidden">
 
-                        <img
-                            src={image}
-                            alt={product.productName}
-                            loading="lazy"
-                            onError={() => setImageError(true)}
-                            className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                        />
+                        {image && !imageError ? (
 
-                    ) : (
-
-                        <div className="flex h-full w-full items-center justify-center">
-                            <ShoppingBag
-                                size={50}
-                                className="text-violet-300"
+                            <img
+                                src={image}
+                                alt={product.productName}
+                                loading="lazy"
+                                onError={() => setImageError(true)}
+                                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                             />
-                        </div>
 
-                    )}
+                        ) : (
 
-                </div>
+                            <div className="flex h-full w-full items-center justify-center">
+                                <ShoppingBag
+                                    size={50}
+                                    className="text-violet-300"
+                                />
+                            </div>
 
-                {hasDiscount && (
-                    <span className="absolute left-4 top-4 rounded-full bg-[#EDE5FF] px-3 py-2 text-xs font-bold text-violet-800">
-                        -{discountPercentage}%
-                    </span>
-                )}
+                        )}
 
-                {!hasDiscount && product.isFeatured && (
-                    <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-2 text-xs font-bold text-gray-800 shadow-sm">
-                        Featured
-                    </span>
-                )}
-
-                <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-sm transition group-hover:text-violet-700">
-                    <Heart size={18} />
-                </div>
-
-                <div className="absolute bottom-4 left-4 right-4 translate-y-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-
-                    <div className="rounded-xl bg-white py-3 text-center text-sm font-semibold text-gray-900 shadow-lg">
-                        View Product
                     </div>
 
-                </div>
+                    {hasDiscount && (
+                        <span className="absolute left-4 top-4 rounded-full bg-[#EDE5FF] px-3 py-2 text-xs font-bold text-violet-800">
+                            -{discountPercentage}%
+                        </span>
+                    )}
 
-            </Link>
+                    {!hasDiscount && product.isFeatured && (
+                        <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-2 text-xs font-bold text-gray-800 shadow-sm">
+                            Featured
+                        </span>
+                    )}
+
+                    <div className="absolute bottom-4 left-4 right-4 translate-y-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+
+                        <div className="rounded-xl bg-white py-3 text-center text-sm font-semibold text-gray-900 shadow-lg">
+                            View Product
+                        </div>
+
+                    </div>
+
+                </Link>
+
+                {/* COMPARE BUTTON */}
+
+                <button
+                    type="button"
+                    onClick={() => onToggleCompare(product)}
+                    title={
+                        isCompared
+                            ? "Remove from comparison"
+                            : "Add to comparison"
+                    }
+                    className={`absolute right-4 top-4 z-10 flex h-10 items-center justify-center gap-2 rounded-full px-3 shadow-md transition ${isCompared
+                            ? "bg-violet-700 text-white"
+                            : "bg-white/95 text-gray-700 hover:bg-violet-700 hover:text-white"
+                        }`}
+                >
+                    <GitCompareArrows size={17} />
+
+                    <span className="text-xs font-semibold">
+                        {isCompared ? "Added" : "Compare"}
+                    </span>
+                </button>
+
+            </div>
 
             <div className="pt-4">
 
@@ -228,12 +259,112 @@ const Home = () => {
     const [categories, setCategories] = useState([]);
     const [recentlyViewed, setRecentlyViewed] = useState([]);
 
+    const [compareProducts, setCompareProducts] = useState(() => {
+        try {
+            const savedProducts = JSON.parse(
+                localStorage.getItem("cartviaCompareProducts") || "[]"
+            );
+
+            return Array.isArray(savedProducts)
+                ? savedProducts
+                : [];
+        } catch {
+            return [];
+        }
+    });
 
     const [loading, setLoading] = useState(true);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
 
     const [error, setError] = useState("");
     const [categoryError, setCategoryError] = useState("");
+
+    // =====================================
+    // COMPARE PRODUCTS
+    // =====================================
+
+    const toggleCompare = (product) => {
+
+        const isAlreadyCompared = compareProducts.some(
+            (item) => item._id === product._id
+        );
+
+        let updatedProducts;
+
+        if (isAlreadyCompared) {
+
+            updatedProducts = compareProducts.filter(
+                (item) => item._id !== product._id
+            );
+
+            toast.success("Removed from comparison");
+
+        } else {
+
+            if (compareProducts.length >= 3) {
+                toast.error("You can compare up to 3 products only");
+                return;
+            }
+
+            updatedProducts = [...compareProducts, product];
+
+            toast.success("Added to comparison");
+
+        }
+
+        setCompareProducts(updatedProducts);
+
+        localStorage.setItem(
+            "cartviaCompareProducts",
+            JSON.stringify(updatedProducts)
+        );
+
+        window.dispatchEvent(new Event("compareUpdated"));
+
+    };
+
+    // =====================================
+    // SYNC COMPARE PRODUCTS
+    // =====================================
+
+    useEffect(() => {
+
+        const syncCompareProducts = () => {
+
+            try {
+
+                const savedProducts = JSON.parse(
+                    localStorage.getItem("cartviaCompareProducts") || "[]"
+                );
+
+                setCompareProducts(
+                    Array.isArray(savedProducts)
+                        ? savedProducts
+                        : []
+                );
+
+            } catch (error) {
+
+                console.error("Compare Sync Error:", error);
+                setCompareProducts([]);
+
+            }
+
+        };
+
+        window.addEventListener(
+            "compareUpdated",
+            syncCompareProducts
+        );
+
+        return () => {
+            window.removeEventListener(
+                "compareUpdated",
+                syncCompareProducts
+            );
+        };
+
+    }, []);
 
     // =====================================
     // FETCH PRODUCTS
@@ -335,13 +466,14 @@ const Home = () => {
 
     }, []);
 
-
     // =====================================
     // LOAD RECENTLY VIEWED PRODUCTS
     // =====================================
 
     useEffect(() => {
+
         try {
+
             const savedProducts = JSON.parse(
                 localStorage.getItem("cartviaRecentlyViewed") || "[]"
             );
@@ -349,11 +481,16 @@ const Home = () => {
             if (Array.isArray(savedProducts)) {
                 setRecentlyViewed(savedProducts);
             }
+
         } catch (error) {
+
             console.error("Recently Viewed Error:", error);
             setRecentlyViewed([]);
+
         }
+
     }, []);
+
     // =====================================
     // FEATURED PRODUCTS
     // =====================================
@@ -380,23 +517,24 @@ const Home = () => {
 
         <main className="bg-white text-gray-900">
 
-
+            {/* =====================================
+                HERO SECTION
+            ===================================== */}
 
             <section
                 className="relative isolate min-h-[600px] overflow-hidden rounded-[28px] bg-cover bg-center sm:min-h-[650px] lg:min-h-[700px]"
                 style={{
                     backgroundImage: `
-            linear-gradient(
-                90deg,
-                rgba(15, 15, 20, 0.88) 0%,
-                rgba(20, 15, 30, 0.78) 55%,
-                rgba(30, 15, 45, 0.55) 100%
-            ),
-            url('/images/cartvia-hero3.jpg')
-        `,
+                        linear-gradient(
+                            90deg,
+                            rgba(15, 15, 20, 0.88) 0%,
+                            rgba(20, 15, 30, 0.78) 55%,
+                            rgba(30, 15, 45, 0.55) 100%
+                        ),
+                        url('/images/cartvia-hero3.jpg')
+                    `,
                 }}
             >
-                {/* Subtle purple lighting */}
 
                 <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-purple-600/20 blur-[100px]" />
 
@@ -404,18 +542,12 @@ const Home = () => {
 
                 <div className="relative mx-auto grid min-h-[600px] w-full max-w-7xl items-center gap-14 px-6 py-20 sm:px-10 lg:min-h-[700px] lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-14">
 
-                    {/* LEFT CONTENT */}
-
                     <div className="relative z-10 max-w-2xl">
-
-                        {/* Welcome Badge */}
 
                         <div className="inline-flex items-center gap-2 rounded-full border border-purple-300/30 bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-[2px] text-purple-200 shadow-lg backdrop-blur-md">
                             <Sparkles size={16} className="text-purple-300" />
                             Welcome to CARTVIA
                         </div>
-
-                        {/* Main Heading */}
 
                         <h1 className="mt-8 text-4xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[64px]">
                             Discover Your
@@ -425,15 +557,11 @@ const Home = () => {
                             </span>
                         </h1>
 
-                        {/* Description */}
-
                         <p className="mt-7 max-w-xl text-base leading-8 text-gray-200 sm:text-lg">
                             From everyday essentials to your favourite finds,
                             explore a world of products designed to make
                             shopping simple, exciting and effortless.
                         </p>
-
-                        {/* Buttons */}
 
                         <div className="mt-9 flex flex-wrap items-center gap-4">
 
@@ -460,8 +588,6 @@ const Home = () => {
 
                         </div>
 
-                        {/* Trust Information */}
-
                         <div className="mt-11 flex flex-wrap items-center gap-x-8 gap-y-5 border-t border-white/20 pt-7">
 
                             <div className="flex items-center gap-2.5 text-white/90">
@@ -484,8 +610,6 @@ const Home = () => {
 
                     </div>
 
-                    {/* RIGHT IMAGE CONTENT */}
-
                     {/* RIGHT VIDEO CONTENT */}
 
                     <div className="relative z-10 mx-auto w-full max-w-[510px] lg:ml-auto">
@@ -501,14 +625,15 @@ const Home = () => {
                                 poster="/images/cartvia-side2.jpg"
                                 className="absolute inset-0 h-full w-full object-cover object-center"
                             >
-                                <source src="/videos/cartvia-hero.mp4" type="video/mp4" />
+                                <source
+                                    src="/videos/cartvia-hero.mp4"
+                                    type="video/mp4"
+                                />
                             </video>
 
                             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
 
                         </div>
-
-                        {/* Floating Badge */}
 
                         <div className="absolute -right-3 -top-8 z-20 flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 border-white/10 bg-gradient-to-br from-violet-600 to-purple-800 text-white shadow-2xl sm:-right-7 sm:h-32 sm:w-32">
 
@@ -525,8 +650,6 @@ const Home = () => {
                             </span>
 
                         </div>
-
-                        {/* Floating Card */}
 
                         <div className="absolute -bottom-7 left-3 z-20 flex items-center gap-3 rounded-2xl bg-white p-4 shadow-2xl sm:-left-10 sm:p-5">
 
@@ -672,8 +795,6 @@ const Home = () => {
 
                                     <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gradient-to-br from-violet-100 to-purple-200 shadow-sm transition duration-500 group-hover:-translate-y-1 group-hover:shadow-xl">
 
-                                        {/* ADMIN-UPLOADED CLOUDINARY IMAGE */}
-
                                         {category.image ? (
 
                                             <img
@@ -697,11 +818,7 @@ const Home = () => {
 
                                         )}
 
-                                        {/* IMAGE OVERLAY */}
-
                                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-
-                                        {/* CATEGORY DETAILS */}
 
                                         <div className="absolute bottom-0 left-0 right-0 p-4 text-white sm:p-5">
 
@@ -833,6 +950,8 @@ const Home = () => {
                             <ProductCard
                                 key={product._id}
                                 product={product}
+                                compareProducts={compareProducts}
+                                onToggleCompare={toggleCompare}
                             />
                         ))}
 
@@ -867,9 +986,10 @@ const Home = () => {
                 )}
 
             </section>
+
             {/* =====================================
-    RECENTLY VIEWED PRODUCTS
-===================================== */}
+                RECENTLY VIEWED PRODUCTS
+            ===================================== */}
 
             {recentlyViewed.length > 0 && (
 
@@ -914,6 +1034,8 @@ const Home = () => {
                             <ProductCard
                                 key={product._id}
                                 product={product}
+                                compareProducts={compareProducts}
+                                onToggleCompare={toggleCompare}
                             />
 
                         ))}

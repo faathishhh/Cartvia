@@ -1,6 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Save } from "lucide-react";
+
+import {
+    ArrowLeft,
+    Save,
+    Plus,
+    Trash2,
+} from "lucide-react";
+
 import toast from "react-hot-toast";
 import API_URL from "../../config/api";
 
@@ -23,13 +30,19 @@ const AddProduct = () => {
         stock: "",
         sizes: "",
         colors: "",
+        specifications: [],
         isFeatured: false,
         isActive: true,
     });
 
-    // Fetch categories from database
+    // =====================================
+    // FETCH CATEGORIES
+    // =====================================
+
     const fetchCategories = async () => {
+
         try {
+
             setCategoriesLoading(true);
 
             const res = await fetch(`${API_URL}/categories`);
@@ -40,105 +53,234 @@ const AddProduct = () => {
             }
 
             if (data.success) {
+
                 const activeCategories = (data.categories || []).filter(
                     (category) => category.isActive !== false
                 );
 
                 setCategories(activeCategories);
+
             }
 
         } catch (error) {
+
             console.error("Category Fetch Error:", error);
             toast.error(error.message);
 
         } finally {
+
             setCategoriesLoading(false);
+
         }
+
     };
 
     useEffect(() => {
         fetchCategories();
     }, []);
 
-    // Handle input changes
+    // =====================================
+    // HANDLE INPUT CHANGES
+    // =====================================
+
     const handleChange = (e) => {
+
         const { name, value, type, checked } = e.target;
 
-        setFormData({
-            ...formData,
+        setFormData((prev) => ({
+            ...prev,
             [name]: type === "checkbox" ? checked : value,
-        });
+        }));
+
     };
 
-    // Handle form submission
+    // =====================================
+    // ADD SPECIFICATION
+    // =====================================
+
+    const addSpecification = () => {
+
+        setFormData((prev) => ({
+            ...prev,
+
+            specifications: [
+                ...prev.specifications,
+                {
+                    name: "",
+                    value: "",
+                },
+            ],
+
+        }));
+
+    };
+
+    // =====================================
+    // UPDATE SPECIFICATION
+    // =====================================
+
+    const handleSpecificationChange = (index, field, value) => {
+
+        setFormData((prev) => ({
+            ...prev,
+
+            specifications: prev.specifications.map(
+                (specification, i) =>
+                    i === index
+                        ? {
+                            ...specification,
+                            [field]: value,
+                        }
+                        : specification
+            ),
+
+        }));
+
+    };
+
+    // =====================================
+    // REMOVE SPECIFICATION
+    // =====================================
+
+    const removeSpecification = (index) => {
+
+        setFormData((prev) => ({
+            ...prev,
+
+            specifications: prev.specifications.filter(
+                (_, i) => i !== index
+            ),
+
+        }));
+
+    };
+
+    // =====================================
+    // HANDLE FORM SUBMISSION
+    // =====================================
+
     const handleSubmit = async (e) => {
+
         e.preventDefault();
 
         try {
+
             setLoading(true);
 
             const productData = {
+
                 productName: formData.productName,
+
                 description: formData.description,
+
                 price: Number(formData.price),
+
                 discountPrice: formData.discountPrice
                     ? Number(formData.discountPrice)
                     : null,
+
                 category: formData.category,
+
                 brand: formData.brand,
+
                 images: formData.images
                     .split("\n")
                     .map((url) => url.trim())
                     .filter(Boolean),
+
                 stock: Number(formData.stock),
+
                 sizes: formData.sizes
                     .split(",")
                     .map((size) => size.trim())
                     .filter(Boolean),
+
                 colors: formData.colors
                     .split(",")
                     .map((color) => color.trim())
                     .filter(Boolean),
+
+                // Convert specification array into an object
+                specifications: Object.fromEntries(
+                    formData.specifications
+                        .filter(
+                            (spec) =>
+                                spec.name.trim() &&
+                                spec.value.trim()
+                        )
+                        .map((spec) => [
+                            spec.name.trim(),
+                            spec.value.trim(),
+                        ])
+                ),
+
                 isFeatured: formData.isFeatured,
+
                 isActive: formData.isActive,
+
             };
 
+            // Validate images
+
             if (productData.images.length === 0) {
+
                 toast.error("Please add at least one image URL");
                 return;
+
             }
 
+            // Send product to backend
+
             const res = await fetch(`${API_URL}/products`, {
+
                 method: "POST",
+
                 headers: {
                     "Content-Type": "application/json",
                 },
+
                 credentials: "include",
+
                 body: JSON.stringify(productData),
+
             });
 
             const data = await res.json();
 
             if (!res.ok || !data.success) {
+
                 throw new Error(data.message || "Failed to add product");
+
             }
 
             toast.success("Product added successfully!");
+
             navigate("/products");
 
         } catch (error) {
+
             toast.error(error.message);
+
             console.error("Add product error:", error);
 
         } finally {
+
             setLoading(false);
+
         }
+
     };
 
+    // =====================================
+    // UI
+    // =====================================
+
     return (
+
         <div className="max-w-5xl mx-auto">
 
-            {/* Header */}
+            {/* HEADER */}
+
             <div className="flex items-center gap-4 mb-8">
 
                 <Link
@@ -149,6 +291,7 @@ const AddProduct = () => {
                 </Link>
 
                 <div>
+
                     <h1 className="text-3xl font-bold text-gray-800">
                         Add Product
                     </h1>
@@ -156,24 +299,30 @@ const AddProduct = () => {
                     <p className="text-gray-500 mt-1">
                         Add a new product to your CARTVIA store.
                     </p>
+
                 </div>
 
             </div>
 
-            {/* Form */}
+            {/* FORM */}
+
             <form
                 onSubmit={handleSubmit}
                 className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 md:p-8"
             >
 
-                {/* Basic Information */}
+                {/* BASIC INFORMATION */}
+
                 <h2 className="text-xl font-semibold text-gray-800 mb-6">
                     Basic Information
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
+                    {/* Product Name */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Product Name *
                         </label>
@@ -187,9 +336,13 @@ const AddProduct = () => {
                             required
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
+                    {/* Brand */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Brand *
                         </label>
@@ -203,10 +356,13 @@ const AddProduct = () => {
                             required
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
-                    {/* Dynamic Category Dropdown */}
+                    {/* Category */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Category *
                         </label>
@@ -219,32 +375,44 @@ const AddProduct = () => {
                             disabled={categoriesLoading || categories.length === 0}
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500 disabled:bg-gray-100"
                         >
+
                             <option value="">
+
                                 {categoriesLoading
                                     ? "Loading categories..."
                                     : categories.length === 0
                                         ? "No categories available"
                                         : "Select Category"}
+
                             </option>
 
                             {categories.map((category) => (
+
                                 <option
                                     key={category._id}
                                     value={category.name}
                                 >
                                     {category.name}
                                 </option>
+
                             ))}
+
                         </select>
 
                         {!categoriesLoading && categories.length === 0 && (
+
                             <p className="mt-2 text-xs text-red-500">
                                 Please add an active category first.
                             </p>
+
                         )}
+
                     </div>
 
+                    {/* Stock */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Stock Quantity *
                         </label>
@@ -259,11 +427,13 @@ const AddProduct = () => {
                             required
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
                 </div>
 
-                {/* Description */}
+                {/* DESCRIPTION */}
+
                 <div className="mt-5">
 
                     <label className="block text-sm font-medium mb-2">
@@ -282,7 +452,8 @@ const AddProduct = () => {
 
                 </div>
 
-                {/* Pricing */}
+                {/* PRICING */}
+
                 <h2 className="text-xl font-semibold text-gray-800 mt-9 mb-6">
                     Pricing Information
                 </h2>
@@ -290,6 +461,7 @@ const AddProduct = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Original Price (₹) *
                         </label>
@@ -304,9 +476,11 @@ const AddProduct = () => {
                             required
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Discount Price (₹)
                         </label>
@@ -320,16 +494,19 @@ const AddProduct = () => {
                             min="0"
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
                 </div>
 
-                {/* Images */}
+                {/* PRODUCT IMAGES */}
+
                 <h2 className="text-xl font-semibold text-gray-800 mt-9 mb-6">
                     Product Images
                 </h2>
 
                 <div>
+
                     <label className="block text-sm font-medium mb-2">
                         Image URLs *
                     </label>
@@ -347,16 +524,21 @@ const AddProduct = () => {
                     <p className="text-xs text-gray-400 mt-2">
                         Add multiple image URLs, one URL per line.
                     </p>
+
                 </div>
 
-                {/* Additional Information */}
+                {/* ADDITIONAL INFORMATION */}
+
                 <h2 className="text-xl font-semibold text-gray-800 mt-9 mb-6">
                     Additional Information
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
+                    {/* Sizes */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Available Sizes
                         </label>
@@ -369,9 +551,13 @@ const AddProduct = () => {
                             placeholder="S, M, L, XL"
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
+                    {/* Colors */}
+
                     <div>
+
                         <label className="block text-sm font-medium mb-2">
                             Available Colors
                         </label>
@@ -384,14 +570,92 @@ const AddProduct = () => {
                             placeholder="Black, White, Blue"
                             className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
                         />
+
                     </div>
 
                 </div>
 
-                {/* Product Status */}
+                {/* PRODUCT SPECIFICATIONS */}
+
+                <h2 className="text-xl font-semibold text-gray-800 mt-9 mb-3">
+                    Product Specifications
+                </h2>
+
+                <p className="text-sm text-gray-500 mb-5">
+                    Add product-specific details such as RAM, Storage,
+                    Material, Battery, Skin Type, etc.
+                </p>
+
+                <div className="space-y-4">
+
+                    {formData.specifications.map((specification, index) => (
+
+                        <div
+                            key={index}
+                            className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center"
+                        >
+
+                            <input
+                                type="text"
+                                placeholder="Specification name (e.g. RAM)"
+                                value={specification.name}
+                                onChange={(e) =>
+                                    handleSpecificationChange(
+                                        index,
+                                        "name",
+                                        e.target.value
+                                    )
+                                }
+                                className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
+                            />
+
+                            <div className="flex gap-3">
+
+                                <input
+                                    type="text"
+                                    placeholder="Value (e.g. 8GB)"
+                                    value={specification.value}
+                                    onChange={(e) =>
+                                        handleSpecificationChange(
+                                            index,
+                                            "value",
+                                            e.target.value
+                                        )
+                                    }
+                                    className="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-violet-500"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() => removeSpecification(index)}
+                                    className="p-3 text-red-500 bg-red-50 rounded-lg hover:bg-red-100"
+                                >
+                                    <Trash2 size={20} />
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    ))}
+
+                    <button
+                        type="button"
+                        onClick={addSpecification}
+                        className="flex items-center gap-2 px-5 py-3 border border-violet-300 text-violet-700 rounded-lg font-semibold hover:bg-violet-50"
+                    >
+                        <Plus size={18} />
+                        Add Specification
+                    </button>
+
+                </div>
+
+                {/* PRODUCT STATUS */}
+
                 <div className="mt-8 space-y-4">
 
                     <label className="flex items-center gap-3">
+
                         <input
                             type="checkbox"
                             name="isFeatured"
@@ -403,9 +667,11 @@ const AddProduct = () => {
                         <span className="text-sm text-gray-700">
                             Mark as Featured Product
                         </span>
+
                     </label>
 
                     <label className="flex items-center gap-3">
+
                         <input
                             type="checkbox"
                             name="isActive"
@@ -417,11 +683,13 @@ const AddProduct = () => {
                         <span className="text-sm text-gray-700">
                             Product Active
                         </span>
+
                     </label>
 
                 </div>
 
-                {/* Submit */}
+                {/* SUBMIT BUTTONS */}
+
                 <div className="flex justify-end gap-4 mt-10 pt-6 border-t">
 
                     <Link
@@ -433,11 +701,18 @@ const AddProduct = () => {
 
                     <button
                         type="submit"
-                        disabled={loading || categoriesLoading || categories.length === 0}
+                        disabled={
+                            loading ||
+                            categoriesLoading ||
+                            categories.length === 0
+                        }
                         className="flex items-center gap-2 px-6 py-3 rounded-lg bg-violet-700 text-white hover:bg-violet-800 disabled:opacity-50"
                     >
+
                         <Save size={18} />
+
                         {loading ? "Saving..." : "Save Product"}
+
                     </button>
 
                 </div>
@@ -445,7 +720,9 @@ const AddProduct = () => {
             </form>
 
         </div>
+
     );
+
 };
 
 export default AddProduct;

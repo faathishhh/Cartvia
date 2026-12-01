@@ -1,6 +1,12 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { GitCompareArrows, Trash2, ShoppingCart } from "lucide-react";
+
+import {
+    GitCompareArrows,
+    Trash2,
+    ShoppingCart,
+    Trash,
+} from "lucide-react";
 
 import toast from "react-hot-toast";
 import API_URL from "../config/api";
@@ -9,18 +15,35 @@ const Compare = () => {
 
     const [products, setProducts] = useState([]);
 
-    // Load compared products
+    // =====================================
+    // LOAD COMPARED PRODUCTS
+    // =====================================
+
     useEffect(() => {
 
-        const savedProducts = JSON.parse(
-            localStorage.getItem("cartviaCompareProducts") || "[]"
-        );
+        try {
 
-        setProducts(savedProducts);
+            const savedProducts = JSON.parse(
+                localStorage.getItem("cartviaCompareProducts") || "[]"
+            );
+
+            setProducts(
+                Array.isArray(savedProducts) ? savedProducts : []
+            );
+
+        } catch (error) {
+
+            console.error("Compare Products Error:", error);
+            setProducts([]);
+
+        }
 
     }, []);
 
-    // Remove product
+    // =====================================
+    // REMOVE SINGLE PRODUCT
+    // =====================================
+
     const removeProduct = (id) => {
 
         const updatedProducts = products.filter(
@@ -33,13 +56,33 @@ const Compare = () => {
             "cartviaCompareProducts",
             JSON.stringify(updatedProducts)
         );
+
         window.dispatchEvent(new Event("compareUpdated"));
 
         toast.success("Product removed from comparison");
 
     };
 
-    // Add to cart
+    // =====================================
+    // CLEAR ALL PRODUCTS
+    // =====================================
+
+    const clearAllProducts = () => {
+
+        setProducts([]);
+
+        localStorage.removeItem("cartviaCompareProducts");
+
+        window.dispatchEvent(new Event("compareUpdated"));
+
+        toast.success("All comparison products cleared");
+
+    };
+
+    // =====================================
+    // ADD TO CART
+    // =====================================
+
     const handleAddToCart = async (product) => {
 
         try {
@@ -78,6 +121,10 @@ const Compare = () => {
 
     };
 
+    // =====================================
+    // EMPTY COMPARISON PAGE
+    // =====================================
+
     if (products.length === 0) {
 
         return (
@@ -110,6 +157,10 @@ const Compare = () => {
 
     }
 
+    // =====================================
+    // NORMAL COMPARISON FIELDS
+    // =====================================
+
     const comparisonFields = [
         { label: "Brand", key: "brand" },
         { label: "Category", key: "category" },
@@ -119,7 +170,63 @@ const Compare = () => {
         { label: "Reviews", key: "numReviews" },
         { label: "Stock", key: "stock" },
         { label: "Description", key: "description" },
+        { label: "Available Sizes", key: "sizes" },
+        { label: "Available Colors", key: "colors" },
     ];
+
+    // =====================================
+    // GET PRODUCT SPECIFICATIONS
+    // =====================================
+
+    const getSpecifications = (product) => {
+
+        const specifications = product.specifications;
+
+        if (!specifications) {
+            return {};
+        }
+
+        if (specifications instanceof Map) {
+            return Object.fromEntries(specifications);
+        }
+
+        return specifications;
+
+    };
+
+    // =====================================
+    // GET ALL UNIQUE SPECIFICATION KEYS
+    // =====================================
+
+    const specificationKeys = [
+        ...new Set(
+            products.flatMap((product) =>
+                Object.keys(getSpecifications(product))
+            )
+        ),
+    ];
+
+    // =====================================
+    // FORMAT SPECIFICATION VALUES
+    // =====================================
+
+    const formatValue = (value) => {
+
+        if (Array.isArray(value)) {
+            return value.length > 0 ? value.join(", ") : "—";
+        }
+
+        if (value === null || value === undefined || value === "") {
+            return "—";
+        }
+
+        return String(value);
+
+    };
+
+    // =====================================
+    // MAIN UI
+    // =====================================
 
     return (
 
@@ -127,19 +234,45 @@ const Compare = () => {
 
             <div className="max-w-7xl mx-auto">
 
-                <p className="text-violet-700 font-semibold uppercase tracking-widest text-sm">
-                    CARTVIA
-                </p>
+                {/* PAGE HEADER */}
 
-                <h1 className="text-4xl font-extrabold text-gray-900 mt-3">
-                    Compare Products
-                </h1>
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
 
-                <p className="text-gray-500 mt-3 mb-10">
-                    Compare your favourite products and choose the best one.
-                </p>
+                    <div>
 
-                <div className="overflow-x-auto bg-white rounded-2xl shadow-sm">
+                        <p className="text-violet-700 font-semibold uppercase tracking-widest text-sm">
+                            CARTVIA
+                        </p>
+
+                        <h1 className="text-4xl font-extrabold text-gray-900 mt-3">
+                            Compare Products
+                        </h1>
+
+                        <p className="text-gray-500 mt-3">
+                            Compare your favourite products and choose the best one.
+                        </p>
+
+                        <p className="text-sm font-medium text-violet-700 mt-3">
+                            {products.length} of 3 products selected
+                        </p>
+
+                    </div>
+
+                    {/* CLEAR ALL BUTTON */}
+
+                    <button
+                        onClick={clearAllProducts}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-5 py-3 font-semibold text-red-600 transition hover:bg-red-50 hover:border-red-300"
+                    >
+                        <Trash size={17} />
+                        Clear All
+                    </button>
+
+                </div>
+
+                {/* COMPARISON TABLE */}
+
+                <div className="overflow-x-auto bg-white rounded-2xl shadow-sm mt-10">
 
                     <table className="w-full min-w-[750px] border-collapse">
 
@@ -170,7 +303,7 @@ const Compare = () => {
 
                                         <button
                                             onClick={() => removeProduct(product._id)}
-                                            className="text-red-500 text-sm mt-3 flex items-center gap-1 mx-auto"
+                                            className="text-red-500 text-sm mt-3 flex items-center gap-1 mx-auto hover:text-red-700"
                                         >
                                             <Trash2 size={15} />
                                             Remove
@@ -185,6 +318,8 @@ const Compare = () => {
                         </thead>
 
                         <tbody>
+
+                            {/* GENERAL PRODUCT INFORMATION */}
 
                             {comparisonFields.map((field) => (
 
@@ -209,13 +344,16 @@ const Compare = () => {
                                                 ? product[field.key] != null
                                                     ? `₹${Number(product[field.key]).toLocaleString("en-IN")}`
                                                     : "—"
+
                                                 : field.key === "ratings"
                                                     ? `${product[field.key] || 0} ⭐`
+
                                                     : field.key === "stock"
                                                         ? product.stock > 0
                                                             ? "In Stock"
                                                             : "Out of Stock"
-                                                        : product[field.key] || "—"}
+
+                                                        : formatValue(product[field.key])}
 
                                         </td>
 
@@ -224,6 +362,57 @@ const Compare = () => {
                                 </tr>
 
                             ))}
+
+                            {/* CUSTOM SPECIFICATIONS HEADING */}
+
+                            {specificationKeys.length > 0 && (
+
+                                <tr>
+
+                                    <td
+                                        colSpan={products.length + 1}
+                                        className="p-5 bg-violet-100 text-violet-800 font-bold text-lg"
+                                    >
+                                        Custom Product Specifications
+                                    </td>
+
+                                </tr>
+
+                            )}
+
+                            {/* DYNAMIC SPECIFICATION ROWS */}
+
+                            {specificationKeys.map((key) => (
+
+                                <tr
+                                    key={key}
+                                    className="border-t hover:bg-violet-50/40"
+                                >
+
+                                    <td className="p-5 font-semibold text-gray-700 bg-violet-50 capitalize">
+                                        {key.replace(/([A-Z])/g, " $1")}
+                                    </td>
+
+                                    {products.map((product) => (
+
+                                        <td
+                                            key={product._id}
+                                            className="p-5 text-center text-gray-600 border-l"
+                                        >
+
+                                            {formatValue(
+                                                getSpecifications(product)[key]
+                                            )}
+
+                                        </td>
+
+                                    ))}
+
+                                </tr>
+
+                            ))}
+
+                            {/* ADD TO CART */}
 
                             <tr className="border-t">
 
@@ -258,6 +447,8 @@ const Compare = () => {
                     </table>
 
                 </div>
+
+                {/* CONTINUE SHOPPING */}
 
                 <div className="flex justify-between mt-8">
 

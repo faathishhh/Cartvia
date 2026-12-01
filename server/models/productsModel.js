@@ -59,6 +59,11 @@ const productSchema = new mongoose.Schema(
                 type: String,
             },
         ],
+        specifications: {
+            type: Map,
+            of: String,
+            default: {},
+        },
 
         ratings: {
             type: Number,
@@ -82,7 +87,7 @@ const productSchema = new mongoose.Schema(
             default: true,
         },
     },
-    
+
     {
         timestamps: true,
     }
