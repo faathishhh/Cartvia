@@ -32,6 +32,7 @@ import AdminSettings from "./admin/pages/Settings";
 import ScrollToTop from "./ScrollToTop";
 import Wishlist from "./pages/Wishlist";
 import AdminCoupons from "./admin/pages/AdminCoupons";
+import Compare from "./pages/Compare";
 
 
 
@@ -60,6 +61,7 @@ function App() {
           <Route path="/order-success" element={<OrderSuccess />} />
           <Route path="/my-orders" element={<MyOrders />} />
           <Route path="/wishlist" element={<Wishlist/>} />
+          <Route path="/compare" element={<Compare/>} />
         </Route>
 
         {/* Protected Admin Dashboard */}

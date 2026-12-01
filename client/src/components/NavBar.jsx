@@ -11,6 +11,7 @@ import {
     X,
     Menu,
     Heart,
+    GitCompareArrows,
 } from "lucide-react";
 
 import API_URL from "../config/api";
@@ -20,6 +21,7 @@ const NavBar = () => {
 
     const [cartCount, setCartCount] = useState(0);
     const [wishlistCount, setWishlistCount] = useState(0);
+    const [compareCount, setCompareCount] = useState(0);
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [search, setSearch] = useState("");
@@ -79,9 +81,28 @@ const NavBar = () => {
         }
     };
 
+    // Fetch Compare Count
+    const fetchCompareCount = () => {
+        try {
+            const products = JSON.parse(
+                localStorage.getItem("cartviaCompareProducts") || "[]"
+            );
+
+            setCompareCount(
+                Array.isArray(products) ? products.length : 0
+            );
+
+        } catch (error) {
+            console.error("Compare Count Error:", error);
+            setCompareCount(0);
+        }
+    };
+
 
     // Fetch Cart and Wishlist
     useEffect(() => {
+
+        fetchCompareCount();
 
         if (!loading && user?.role === "user") {
 
@@ -102,6 +123,11 @@ const NavBar = () => {
             }
         };
 
+        // Compare Update Event
+        const handleCompareUpdate = () => {
+            fetchCompareCount();
+        };
+
         // Wishlist Update Event
         const handleWishlistUpdate = () => {
             if (user?.role === "user") {
@@ -110,24 +136,13 @@ const NavBar = () => {
         };
 
         window.addEventListener("cartUpdated", handleCartUpdate);
-
-        window.addEventListener(
-            "wishlistUpdated",
-            handleWishlistUpdate
-        );
+        window.addEventListener("wishlistUpdated", handleWishlistUpdate);
+        window.addEventListener("compareUpdated", handleCompareUpdate);
 
         return () => {
-
-            window.removeEventListener(
-                "cartUpdated",
-                handleCartUpdate
-            );
-
-            window.removeEventListener(
-                "wishlistUpdated",
-                handleWishlistUpdate
-            );
-
+            window.removeEventListener("cartUpdated", handleCartUpdate);
+            window.removeEventListener("wishlistUpdated", handleWishlistUpdate);
+            window.removeEventListener("compareUpdated", handleCompareUpdate);
         };
 
     }, [user, loading]);
@@ -340,6 +355,22 @@ const NavBar = () => {
 
                                     </Link>
 
+                                    {/* COMPARE */}
+
+                                    <Link
+                                        to="/compare"
+                                        className="relative text-gray-700 hover:text-violet-600 transition"
+                                        title="Compare Products"
+                                    >
+                                        <GitCompareArrows size={24} />
+
+                                        {compareCount > 0 && (
+                                            <span className="absolute -top-2 -right-3 bg-violet-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
+                                                {compareCount}
+                                            </span>
+                                        )}
+                                    </Link>
+
 
                                     {/* CART */}
 
@@ -508,6 +539,17 @@ const NavBar = () => {
 
                                         Wishlist ({wishlistCount})
 
+                                    </Link>
+
+                                    {/* MOBILE COMPARE */}
+
+                                    <Link
+                                        to="/compare"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-3 text-gray-600 hover:text-violet-600"
+                                    >
+                                        <GitCompareArrows size={20} />
+                                        Compare ({compareCount})
                                     </Link>
 
 

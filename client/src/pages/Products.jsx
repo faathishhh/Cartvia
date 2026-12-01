@@ -7,6 +7,7 @@ import {
     Star,
     Heart,
     SlidersHorizontal,
+    GitCompareArrows,
     PackageSearch,
 } from "lucide-react";
 
@@ -17,6 +18,8 @@ const Products = () => {
 
     // Products state
     const [products, setProducts] = useState([]);
+
+
 
     // Loading and error states
     const [loading, setLoading] = useState(true);
@@ -35,6 +38,17 @@ const Products = () => {
     );
 
     const [wishlist, setWishlist] = useState([]);
+
+    // Compare products state
+    const [compareProducts, setCompareProducts] = useState(() => {
+        try {
+            return JSON.parse(
+                localStorage.getItem("cartviaCompareProducts") || "[]"
+            );
+        } catch {
+            return [];
+        }
+    });
 
     // Sync search and category with URL
     useEffect(() => {
@@ -272,6 +286,55 @@ const Products = () => {
 
     };
 
+    // Add / Remove Compare Products
+    const toggleCompare = (product) => {
+
+        const isSelected = compareProducts.some(
+            (item) => item._id === product._id
+        );
+
+        let updatedProducts;
+
+        if (isSelected) {
+
+            updatedProducts = compareProducts.filter(
+                (item) => item._id !== product._id
+            );
+
+            toast.success("Removed from comparison");
+
+        } else {
+
+            if (compareProducts.length >= 3) {
+
+                toast.error("You can compare only 3 products");
+
+                return;
+
+            }
+
+            updatedProducts = [...compareProducts, product];
+
+            toast.success("Added to comparison");
+
+        }
+
+        setCompareProducts(updatedProducts);
+
+        localStorage.setItem(
+            "cartviaCompareProducts",
+            JSON.stringify(updatedProducts)
+        );
+
+        window.dispatchEvent(new Event("compareUpdated"));
+
+    };
+
+
+
+
+
+
     // Add to cart
     const handleAddToCart = async (product) => {
 
@@ -403,8 +466,8 @@ const Products = () => {
                                 key={item}
                                 onClick={() => handleCategoryChange(item)}
                                 className={`px-5 py-2.5 rounded-xl font-semibold transition ${category.toLowerCase() === item.toLowerCase()
-                                        ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
-                                        : "bg-white text-gray-600 hover:bg-violet-100"
+                                    ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
+                                    : "bg-white text-gray-600 hover:bg-violet-100"
                                     }`}
                             >
 
@@ -436,6 +499,27 @@ const Products = () => {
                 </p>
 
             </div>
+
+
+
+            {/* Compare Now Button */}
+            {compareProducts.length > 0 && (
+                <div className="max-w-7xl mx-auto mb-8 flex justify-end">
+
+                    <button
+                        onClick={() => window.location.href = "/compare"}
+                        className="flex items-center gap-3 bg-violet-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-violet-800 transition shadow-lg"
+                    >
+                        <GitCompareArrows size={20} />
+
+                        Compare Now ({compareProducts.length}/3)
+                    </button>
+
+                </div>
+            )}
+
+
+
 
             {/* Product Grid */}
             <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-7">
@@ -620,6 +704,24 @@ const Products = () => {
                                     </button>
 
                                 </div>
+
+
+
+                                {/* Compare Button */}
+                                <button
+                                    onClick={() => toggleCompare(product)}
+                                    className={`w-full flex items-center justify-center gap-2 mt-3 py-3 rounded-xl font-semibold border transition ${compareProducts.some((item) => item._id === product._id)
+                                        ? "bg-violet-100 border-violet-600 text-violet-700"
+                                        : "border-gray-200 text-gray-600 hover:border-violet-600 hover:text-violet-700"
+                                        }`}
+                                >
+                                    <GitCompareArrows size={18} />
+
+                                    {compareProducts.some((item) => item._id === product._id)
+                                        ? "Added to Compare"
+                                        : "Compare"}
+                                </button>
+
 
                                 {/* View Details Button */}
                                 <Link

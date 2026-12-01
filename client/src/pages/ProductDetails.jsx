@@ -16,6 +16,7 @@ import {
     Trash2,
     Send,
     X,
+    GitCompareArrows,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -41,6 +42,22 @@ const ProductDetails = () => {
 
     // Wishlist state
     const [isFavorite, setIsFavorite] = useState(false);
+
+    // Compare state
+    const [compareProducts, setCompareProducts] = useState(() => {
+        try {
+            const savedProducts = JSON.parse(
+                localStorage.getItem("cartviaCompareProducts") || "[]"
+            );
+
+            return Array.isArray(savedProducts)
+                ? savedProducts
+                : [];
+
+        } catch {
+            return [];
+        }
+    });
 
     // Review states
     const [reviews, setReviews] = useState([]);
@@ -160,38 +177,78 @@ const ProductDetails = () => {
     useEffect(() => {
         if (!product || !product._id) return;
 
-        const savedProducts = JSON.parse(
-            localStorage.getItem("cartviaRecentlyViewed") || "[]"
-        );
+        try {
+            const savedProducts = JSON.parse(
+                localStorage.getItem("cartviaRecentlyViewed") || "[]"
+            );
 
-        // Remove the product if it already exists
-        const filteredProducts = savedProducts.filter(
-            (item) => item._id !== product._id
-        );
+            const filteredProducts = savedProducts.filter(
+                (item) => item._id !== product._id
+            );
 
-        // Add the current product to the beginning
-        const updatedProducts = [
-            {
-                _id: product._id,
-                productName: product.productName,
-                brand: product.brand,
-                category: product.category,
-                images: product.images,
-                price: product.price,
-                discountPrice: product.discountPrice,
-                ratings: product.ratings,
-                numReviews: product.numReviews,
-                isFeatured: product.isFeatured,
-            },
-            ...filteredProducts,
-        ].slice(0, 6);
+            const updatedProducts = [
+                {
+                    _id: product._id,
+                    productName: product.productName,
+                    brand: product.brand,
+                    category: product.category,
+                    images: product.images,
+                    price: product.price,
+                    discountPrice: product.discountPrice,
+                    ratings: product.ratings,
+                    numReviews: product.numReviews,
+                    isFeatured: product.isFeatured,
+                },
+                ...filteredProducts,
+            ].slice(0, 6);
 
-        localStorage.setItem(
-            "cartviaRecentlyViewed",
-            JSON.stringify(updatedProducts)
-        );
+            localStorage.setItem(
+                "cartviaRecentlyViewed",
+                JSON.stringify(updatedProducts)
+            );
+
+        } catch (error) {
+            console.error("Recently Viewed Error:", error);
+        }
 
     }, [product]);
+
+    // =========================================
+    // SYNC COMPARE PRODUCTS
+    // =========================================
+
+    useEffect(() => {
+        const syncCompareProducts = () => {
+            try {
+                const savedProducts = JSON.parse(
+                    localStorage.getItem("cartviaCompareProducts") || "[]"
+                );
+
+                setCompareProducts(
+                    Array.isArray(savedProducts)
+                        ? savedProducts
+                        : []
+                );
+
+            } catch (error) {
+                console.error("Compare Sync Error:", error);
+                setCompareProducts([]);
+            }
+        };
+
+        window.addEventListener(
+            "compareUpdated",
+            syncCompareProducts
+        );
+
+        return () => {
+            window.removeEventListener(
+                "compareUpdated",
+                syncCompareProducts
+            );
+        };
+
+    }, []);
 
     // =========================================
     // FETCH WISHLIST STATUS
@@ -316,6 +373,52 @@ const ProductDetails = () => {
             console.error("Wishlist Error:", error);
             toast.error(error.message);
         }
+    };
+
+    // =========================================
+    // ADD / REMOVE COMPARE
+    // =========================================
+
+    const handleCompare = () => {
+        const isAlreadyCompared = compareProducts.some(
+            (item) => item._id === product._id
+        );
+
+        let updatedProducts;
+
+        if (isAlreadyCompared) {
+
+            updatedProducts = compareProducts.filter(
+                (item) => item._id !== product._id
+            );
+
+            toast.success("Removed from comparison!");
+
+        } else {
+
+            if (compareProducts.length >= 3) {
+                toast.error(
+                    "You can compare a maximum of 3 products."
+                );
+                return;
+            }
+
+            updatedProducts = [
+                ...compareProducts,
+                product,
+            ];
+
+            toast.success("Added to comparison!");
+        }
+
+        setCompareProducts(updatedProducts);
+
+        localStorage.setItem(
+            "cartviaCompareProducts",
+            JSON.stringify(updatedProducts)
+        );
+
+        window.dispatchEvent(new Event("compareUpdated"));
     };
 
     // =========================================
@@ -662,6 +765,10 @@ const ProductDetails = () => {
         )
         : 0;
 
+    const isCompared = compareProducts.some(
+        (item) => item._id === product._id
+    );
+
     // =========================================
     // RELATED PRODUCTS
     // =========================================
@@ -757,8 +864,8 @@ const ProductDetails = () => {
                                     key={index}
                                     onClick={() => setSelectedImage(image)}
                                     className={`w-24 h-24 rounded-xl overflow-hidden border-2 transition ${selectedImage === image
-                                        ? "border-violet-600"
-                                        : "border-gray-200"
+                                            ? "border-violet-600"
+                                            : "border-gray-200"
                                         }`}
                                 >
                                     <img
@@ -847,8 +954,8 @@ const ProductDetails = () => {
                                         key={color}
                                         onClick={() => setSelectedColor(color)}
                                         className={`px-5 py-2 rounded-lg border text-sm transition ${selectedColor === color
-                                            ? "border-violet-600 bg-violet-50 text-violet-700"
-                                            : "border-gray-200 hover:border-violet-400"
+                                                ? "border-violet-600 bg-violet-50 text-violet-700"
+                                                : "border-gray-200 hover:border-violet-400"
                                             }`}
                                     >
                                         {color}
@@ -873,8 +980,8 @@ const ProductDetails = () => {
                                         key={size}
                                         onClick={() => setSelectedSize(size)}
                                         className={`px-5 py-2 rounded-lg border text-sm transition ${selectedSize === size
-                                            ? "border-violet-600 bg-violet-50 text-violet-700"
-                                            : "border-gray-200 hover:border-violet-400"
+                                                ? "border-violet-600 bg-violet-50 text-violet-700"
+                                                : "border-gray-200 hover:border-violet-400"
                                             }`}
                                     >
                                         {size}
@@ -942,7 +1049,7 @@ const ProductDetails = () => {
 
                         </div>
 
-                        {/* Buttons */}
+                        {/* Add to Cart and View Cart */}
                         <div className="flex flex-col sm:flex-row gap-4 mt-8">
 
                             <button
@@ -962,6 +1069,21 @@ const ProductDetails = () => {
                             </Link>
 
                         </div>
+
+                        {/* Compare Button */}
+                        <button
+                            onClick={handleCompare}
+                            className={`w-full mt-4 flex items-center justify-center gap-3 border-2 font-semibold py-4 rounded-xl transition ${isCompared
+                                    ? "border-violet-600 bg-violet-50 text-violet-700"
+                                    : "border-gray-200 text-gray-700 hover:border-violet-500 hover:text-violet-600"
+                                }`}
+                        >
+                            <GitCompareArrows size={20} />
+
+                            {isCompared
+                                ? "Remove from Compare"
+                                : "Add to Compare"}
+                        </button>
 
                         {/* Delivery Information */}
                         <div className="border-t border-gray-100 mt-9 pt-7 space-y-5">
