@@ -1,4 +1,3 @@
-
 import { NavLink, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -12,11 +11,11 @@ import {
     Settings,
     LogOut,
     ShoppingBag,
-    UserRound
+    UserRound,
+    TicketPercent,
 } from "lucide-react";
 
 import API_URL from "../../config/api";
-
 
 const SideBar = () => {
 
@@ -52,6 +51,11 @@ const SideBar = () => {
             name: "Categories",
             path: "/admin/categories",
             icon: Tags,
+        },
+        {
+            name: "Coupons",
+            path: "/admin/coupons",
+            icon: TicketPercent,
         },
         {
             name: "Analytics",
@@ -91,6 +95,7 @@ const SideBar = () => {
 
             {/* Logo */}
             <div className="flex items-center gap-2 mb-10">
+
                 <div className="bg-gradient-to-br from-violet-600 to-purple-800 
                     text-white p-2.5 rounded-xl shadow-md
                     group-hover:shadow-violet-300 
@@ -147,6 +152,7 @@ const SideBar = () => {
             <div className="border-t border-gray-200 pt-5 mt-5">
 
                 <div className="flex items-center gap-3 px-3 py-3 mb-3">
+
                     <div className="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center">
                         <UserRound className="text-violet-700" size={21} />
                     </div>
@@ -155,10 +161,12 @@ const SideBar = () => {
                         <p className="font-semibold text-gray-800 text-sm">
                             Administrator
                         </p>
+
                         <p className="text-xs text-gray-500">
-                            CARTIVA Admin
+                            CARTVIA Admin
                         </p>
                     </div>
+
                 </div>
 
                 {/* Logout */}

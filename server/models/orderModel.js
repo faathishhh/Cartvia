@@ -23,6 +23,7 @@ const orderSchema = new mongoose.Schema(
 
                 image: {
                     type: String,
+                    required: true,
                 },
 
                 price: {
@@ -33,24 +34,39 @@ const orderSchema = new mongoose.Schema(
                 quantity: {
                     type: Number,
                     required: true,
-                    min: 1,
                 },
             },
         ],
 
         shippingAddress: {
-            fullName: String,
-            phone: String,
-            street: String,
-            city: String,
-            state: String,
-            pincode: String,
-            country: String,
+            type: Object,
+            required: true,
         },
 
         subtotal: {
             type: Number,
             required: true,
+        },
+
+        coupon: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "coupons",
+            default: null,
+        },
+
+        couponCode: {
+            type: String,
+            default: "",
+        },
+
+        discountAmount: {
+            type: Number,
+            default: 0,
+        },
+
+        couponUsageCounted: {
+            type: Boolean,
+            default: false,
         },
 
         deliveryCharge: {
@@ -66,21 +82,22 @@ const orderSchema = new mongoose.Schema(
         paymentMethod: {
             type: String,
             enum: ["COD", "Razorpay"],
-            default: "COD",
+            required: true,
         },
+
         razorpayOrderId: {
             type: String,
-            default: null,
+            default: "",
         },
 
         razorpayPaymentId: {
             type: String,
-            default: null,
+            default: "",
         },
 
         razorpaySignature: {
             type: String,
-            default: null,
+            default: "",
         },
 
         paymentStatus: {
@@ -101,8 +118,38 @@ const orderSchema = new mongoose.Schema(
             ],
             default: "Pending",
         },
+
+        // NEW: Order status history
+        statusHistory: [
+            {
+                status: {
+                    type: String,
+                    enum: [
+                        "Pending",
+                        "Confirmed",
+                        "Processing",
+                        "Shipped",
+                        "Delivered",
+                        "Cancelled",
+                    ],
+                    required: true,
+                },
+
+                note: {
+                    type: String,
+                    default: "",
+                },
+
+                updatedAt: {
+                    type: Date,
+                    default: Date.now,
+                },
+            },
+        ],
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+    }
 );
 
 const Order = mongoose.model("orders", orderSchema);

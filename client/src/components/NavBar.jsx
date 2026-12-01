@@ -10,6 +10,7 @@ import {
     Package,
     X,
     Menu,
+    Heart,
 } from "lucide-react";
 
 import API_URL from "../config/api";
@@ -18,6 +19,8 @@ import { useAuth } from "../context/AuthContext";
 const NavBar = () => {
 
     const [cartCount, setCartCount] = useState(0);
+    const [wishlistCount, setWishlistCount] = useState(0);
+
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [search, setSearch] = useState("");
 
@@ -26,7 +29,7 @@ const NavBar = () => {
     const navigate = useNavigate();
 
 
-    // Fetch cart count
+    // Fetch Cart Count
     const fetchCartCount = async () => {
         try {
             const res = await fetch(`${API_URL}/cart`, {
@@ -37,6 +40,7 @@ const NavBar = () => {
             const data = await res.json();
 
             if (res.ok && data.success) {
+
                 const items = data.cart?.items || [];
 
                 const totalQuantity = items.reduce(
@@ -53,32 +57,83 @@ const NavBar = () => {
     };
 
 
-    // Fetch cart count only for logged-in customers
+    // Fetch Wishlist Count
+    const fetchWishlistCount = async () => {
+        try {
+            const res = await fetch(`${API_URL}/wishlist`, {
+                method: "GET",
+                credentials: "include",
+            });
+
+            const data = await res.json();
+
+            if (res.ok && data.success) {
+
+                const products = data.wishlist?.products || [];
+
+                setWishlistCount(products.length);
+            }
+
+        } catch (error) {
+            console.log("Wishlist count error:", error);
+        }
+    };
+
+
+    // Fetch Cart and Wishlist
     useEffect(() => {
 
         if (!loading && user?.role === "user") {
+
             fetchCartCount();
+            fetchWishlistCount();
+
         } else if (!loading) {
+
             setCartCount(0);
+            setWishlistCount(0);
+
         }
 
+        // Cart Update Event
         const handleCartUpdate = () => {
             if (user?.role === "user") {
                 fetchCartCount();
             }
         };
 
+        // Wishlist Update Event
+        const handleWishlistUpdate = () => {
+            if (user?.role === "user") {
+                fetchWishlistCount();
+            }
+        };
+
         window.addEventListener("cartUpdated", handleCartUpdate);
 
+        window.addEventListener(
+            "wishlistUpdated",
+            handleWishlistUpdate
+        );
+
         return () => {
-            window.removeEventListener("cartUpdated", handleCartUpdate);
+
+            window.removeEventListener(
+                "cartUpdated",
+                handleCartUpdate
+            );
+
+            window.removeEventListener(
+                "wishlistUpdated",
+                handleWishlistUpdate
+            );
+
         };
 
     }, [user, loading]);
 
-    
 
-    // Logout functionality
+    // Logout
     const handleLogout = async () => {
         try {
             const res = await fetch(`${API_URL}/logout`, {
@@ -91,7 +146,10 @@ const NavBar = () => {
             if (res.ok) {
 
                 setUser(null);
+
                 setCartCount(0);
+                setWishlistCount(0);
+
                 setIsMenuOpen(false);
 
                 toast.success("Logged out successfully");
@@ -99,22 +157,30 @@ const NavBar = () => {
                 navigate("/");
 
             } else {
+
                 toast.error(data.message || "Logout failed");
+
             }
 
         } catch (error) {
+
             console.log("Logout error:", error);
+
             toast.error("Something went wrong");
+
         }
     };
 
 
-    // Search functionality
+    // Search
     const handleSearch = (e) => {
         e.preventDefault();
 
         if (search.trim()) {
-            navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+
+            navigate(
+                `/products?search=${encodeURIComponent(search.trim())}`
+            );
 
             setSearch("");
             setIsMenuOpen(false);
@@ -122,11 +188,11 @@ const NavBar = () => {
     };
 
 
-    // Navigation link styling
+    // Navigation Styling
     const navLinkStyle = ({ isActive }) =>
         `transition-all duration-200 ${isActive
-            ? "text-blue-600 font-semibold"
-            : "text-gray-600 hover:text-blue-600"
+            ? "text-violet-600 font-semibold"
+            : "text-gray-600 hover:text-violet-600"
         }`;
 
 
@@ -146,15 +212,14 @@ const NavBar = () => {
                         className="flex items-center gap-2.5 group"
                     >
 
-                        <div className="bg-gradient-to-br from-violet-600 to-purple-800 
+                        <div className="bg-gradient-to-br from-violet-600 to-purple-800
                             text-white p-2.5 rounded-xl shadow-md
-                            group-hover:shadow-violet-300 
+                            group-hover:shadow-violet-300
                             group-hover:scale-105 transition-all duration-300">
 
                             <ShoppingBag size={27} strokeWidth={2.2} />
 
                         </div>
-
 
                         <div className="flex flex-col">
 
@@ -191,9 +256,11 @@ const NavBar = () => {
                         </NavLink>
 
                         {user?.role === "user" && (
+
                             <NavLink to="/my-orders" className={navLinkStyle}>
                                 My Orders
                             </NavLink>
+
                         )}
 
                     </div>
@@ -228,42 +295,72 @@ const NavBar = () => {
                             user.role === "admin" ? (
 
                                 <>
-                                    {/* ADMIN DASHBOARD */}
 
                                     <Link
                                         to="/admin"
-                                        className="text-gray-700 hover:text-blue-600 font-medium"
+                                        className="text-gray-700 hover:text-violet-600 font-medium"
                                     >
                                         Admin Dashboard
                                     </Link>
 
-
-                                    {/* LOGOUT */}
-
                                     <button
                                         onClick={handleLogout}
-                                        className="text-gray-600 hover:text-blue-600 font-medium"
+                                        className="text-gray-600 hover:text-violet-600 font-medium"
                                     >
                                         Logout
                                     </button>
+
                                 </>
 
                             ) : (
 
                                 <>
+
+                                    {/* WISHLIST */}
+
+                                    <Link
+                                        to="/wishlist"
+                                        className="relative text-gray-700 hover:text-violet-600 transition"
+                                        title="My Wishlist"
+                                    >
+
+                                        <Heart size={24} />
+
+                                        {wishlistCount > 0 && (
+
+                                            <span className="absolute -top-2 -right-3 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
+
+                                                {wishlistCount > 99
+                                                    ? "99+"
+                                                    : wishlistCount}
+
+                                            </span>
+
+                                        )}
+
+                                    </Link>
+
+
                                     {/* CART */}
 
                                     <Link
                                         to="/cart"
-                                        className="relative text-gray-700 hover:text-blue-600 transition"
+                                        className="relative text-gray-700 hover:text-violet-600 transition"
+                                        title="Shopping Cart"
                                     >
 
                                         <ShoppingCart size={24} />
 
                                         {cartCount > 0 && (
-                                            <span className="absolute -top-2 -right-3 bg-blue-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
-                                                {cartCount > 99 ? "99+" : cartCount}
+
+                                            <span className="absolute -top-2 -right-3 bg-violet-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
+
+                                                {cartCount > 99
+                                                    ? "99+"
+                                                    : cartCount}
+
                                             </span>
+
                                         )}
 
                                     </Link>
@@ -273,7 +370,8 @@ const NavBar = () => {
 
                                     <Link
                                         to="/profile"
-                                        className="text-gray-700 hover:text-blue-600 transition"
+                                        className="text-gray-700 hover:text-violet-600 transition"
+                                        title="My Profile"
                                     >
                                         <UserRound size={24} />
                                     </Link>
@@ -283,17 +381,16 @@ const NavBar = () => {
 
                                     <button
                                         onClick={handleLogout}
-                                        className="text-gray-600 hover:text-blue-600 font-medium"
+                                        className="text-gray-600 hover:text-violet-600 font-medium"
                                     >
                                         Logout
                                     </button>
+
                                 </>
 
                             )
 
                         ) : (
-
-                            /* LOGIN */
 
                             <Link
                                 to="/login"
@@ -386,11 +483,12 @@ const NavBar = () => {
                             {user?.role === "user" && (
 
                                 <>
-                                    {/* MOBILE MY ORDERS */}
+
+                                    {/* MY ORDERS */}
 
                                     <NavLink
                                         to="/my-orders"
-                                        className="flex items-center gap-3 text-gray-600 hover:text-blue-600"
+                                        className="flex items-center gap-3 text-gray-600 hover:text-violet-600"
                                         onClick={() => setIsMenuOpen(false)}
                                     >
                                         <Package size={20} />
@@ -398,15 +496,33 @@ const NavBar = () => {
                                     </NavLink>
 
 
+                                    {/* MOBILE WISHLIST */}
+
+                                    <Link
+                                        to="/wishlist"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-3 text-gray-600 hover:text-violet-600"
+                                    >
+
+                                        <Heart size={20} />
+
+                                        Wishlist ({wishlistCount})
+
+                                    </Link>
+
+
                                     {/* MOBILE CART */}
 
                                     <Link
                                         to="/cart"
                                         onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-3 text-gray-600 hover:text-blue-600"
+                                        className="flex items-center gap-3 text-gray-600 hover:text-violet-600"
                                     >
+
                                         <ShoppingCart size={20} />
+
                                         Cart ({cartCount})
+
                                     </Link>
 
 
@@ -415,11 +531,15 @@ const NavBar = () => {
                                     <Link
                                         to="/profile"
                                         onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-3 text-gray-600 hover:text-blue-600"
+                                        className="flex items-center gap-3 text-gray-600 hover:text-violet-600"
                                     >
+
                                         <UserRound size={20} />
+
                                         My Profile
+
                                     </Link>
+
                                 </>
 
                             )}
@@ -430,7 +550,7 @@ const NavBar = () => {
                                 <Link
                                     to="/admin"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex items-center gap-3 text-gray-600 hover:text-blue-600 font-medium"
+                                    className="flex items-center gap-3 text-gray-600 hover:text-violet-600 font-medium"
                                 >
                                     Admin Dashboard
                                 </Link>
@@ -440,18 +560,14 @@ const NavBar = () => {
 
                             {user ? (
 
-                                /* MOBILE LOGOUT */
-
                                 <button
                                     onClick={handleLogout}
-                                    className="text-left text-gray-600 hover:text-blue-600"
+                                    className="text-left text-gray-600 hover:text-violet-600"
                                 >
                                     Logout
                                 </button>
 
                             ) : (
-
-                                /* MOBILE LOGIN */
 
                                 <Link
                                     to="/login"

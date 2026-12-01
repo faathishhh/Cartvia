@@ -40,7 +40,6 @@ const Products = () => {
     useEffect(() => {
 
         setSearch(searchParams.get("search") || "");
-
         setCategory(searchParams.get("category") || "All");
 
     }, [searchParams]);
@@ -49,6 +48,7 @@ const Products = () => {
     const fetchProducts = async () => {
 
         try {
+
             setLoading(true);
             setError("");
 
@@ -59,17 +59,23 @@ const Products = () => {
             console.log("Products Response:", data);
 
             if (!res.ok) {
+
                 throw new Error(
                     data.message || "Failed to fetch products"
                 );
+
             }
 
             if (data.success) {
+
                 setProducts(data.products || []);
+
             } else {
+
                 setError(
                     data.message || "Unable to load products"
                 );
+
             }
 
         } catch (error) {
@@ -81,20 +87,65 @@ const Products = () => {
             );
 
         } finally {
+
             setLoading(false);
+
         }
+
     };
 
-    // Call API when page loads
+    // Fetch products when page loads
     useEffect(() => {
+
         fetchProducts();
+
+    }, []);
+
+    // Fetch saved Wishlist
+    useEffect(() => {
+
+        const fetchWishlist = async () => {
+
+            try {
+
+                const res = await fetch(`${API_URL}/wishlist`, {
+                    credentials: "include",
+                });
+
+                const data = await res.json();
+
+                if (res.ok && data.success) {
+
+                    const savedProducts =
+                        data.wishlist?.products || [];
+
+                    setWishlist(
+                        savedProducts.map(
+                            (item) => item._id || item
+                        )
+                    );
+
+                }
+
+            } catch (error) {
+
+                console.error("Wishlist Fetch Error:", error);
+
+            }
+
+        };
+
+        fetchWishlist();
+
     }, []);
 
     // Get categories dynamically
     const categories = [
         "All",
         ...new Set(
-            products.map((product) => product.category).filter(Boolean)
+            products
+                .map((product) => product.category)
+                .filter(Boolean)
         )
     ];
 
@@ -104,9 +155,13 @@ const Products = () => {
         const updatedParams = new URLSearchParams(searchParams);
 
         if (item === "All") {
+
             updatedParams.delete("category");
+
         } else {
+
             updatedParams.set("category", item);
+
         }
 
         setSearchParams(updatedParams);
@@ -119,9 +174,13 @@ const Products = () => {
         const updatedParams = new URLSearchParams(searchParams);
 
         if (value.trim()) {
+
             updatedParams.set("search", value);
+
         } else {
+
             updatedParams.delete("search");
+
         }
 
         setSearchParams(updatedParams);
@@ -147,24 +206,81 @@ const Products = () => {
 
     });
 
-    // Wishlist functionality
-    const toggleWishlist = (productId) => {
+    // Add / Remove Wishlist
+    const toggleWishlist = async (productId) => {
 
-        setWishlist((previous) =>
-            previous.includes(productId)
-                ? previous.filter((id) => id !== productId)
-                : [...previous, productId]
-        );
+        const isFavorite = wishlist.includes(productId);
+
+        try {
+
+            const res = await fetch(
+                isFavorite
+                    ? `${API_URL}/wishlist/${productId}`
+                    : `${API_URL}/wishlist`,
+                {
+                    method: isFavorite ? "DELETE" : "POST",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+
+                    credentials: "include",
+
+                    ...(isFavorite
+                        ? {}
+                        : {
+                            body: JSON.stringify({
+                                productId,
+                            }),
+                        }),
+                }
+            );
+
+            const data = await res.json();
+
+            if (!res.ok || !data.success) {
+
+                throw new Error(
+                    data.message || "Wishlist update failed"
+                );
+
+            }
+
+            setWishlist((previous) =>
+
+                isFavorite
+                    ? previous.filter((id) => id !== productId)
+                    : [...previous, productId]
+
+            );
+
+            window.dispatchEvent(new Event("wishlistUpdated"));
+
+            toast.success(
+                isFavorite
+                    ? "Removed from wishlist"
+                    : "Added to wishlist"
+            );
+
+        } catch (error) {
+
+            console.error("Wishlist Error:", error);
+
+            toast.error(error.message);
+
+        }
 
     };
 
     // Add to cart
-    // Add to cart
     const handleAddToCart = async (product) => {
 
         if (product.stock === 0) {
+
             toast.error("Sorry! This product is out of stock.");
+
             return;
+
         }
 
         try {
@@ -176,26 +292,33 @@ const Products = () => {
                     : product.price;
 
             const res = await fetch(`${API_URL}/add-to-cart`, {
+
                 method: "POST",
+
                 headers: {
                     "Content-Type": "application/json",
                 },
+
                 credentials: "include",
+
                 body: JSON.stringify({
                     id: product._id,
                     price: price,
                 }),
+
             });
 
             const data = await res.json();
 
             if (!res.ok || !data.success) {
+
                 throw new Error(
                     data.message || "Failed to add product"
                 );
+
             }
 
-            // Update Navbar cart count immediately
+            // Update Navbar cart count
             window.dispatchEvent(new Event("cartUpdated"));
 
             toast.success(
@@ -254,10 +377,12 @@ const Products = () => {
                             placeholder="Search products or brands..."
                             value={search}
                             onChange={(e) => {
+
                                 const value = e.target.value;
 
                                 setSearch(value);
                                 handleSearchChange(value);
+
                             }}
                             className="w-full outline-none bg-transparent px-3 text-gray-700"
                         />
@@ -278,11 +403,13 @@ const Products = () => {
                                 key={item}
                                 onClick={() => handleCategoryChange(item)}
                                 className={`px-5 py-2.5 rounded-xl font-semibold transition ${category.toLowerCase() === item.toLowerCase()
-                                    ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
-                                    : "bg-white text-gray-600 hover:bg-violet-100"
+                                        ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
+                                        : "bg-white text-gray-600 hover:bg-violet-100"
                                     }`}
                             >
+
                                 {item}
+
                             </button>
 
                         ))}
@@ -297,11 +424,15 @@ const Products = () => {
             <div className="max-w-7xl mx-auto mb-6 flex justify-between items-center">
 
                 <p className="text-gray-600 font-medium">
+
                     Showing{" "}
+
                     <span className="text-violet-700 font-bold">
                         {loading ? "..." : filteredProducts.length}
                     </span>{" "}
+
                     products
+
                 </p>
 
             </div>
@@ -440,11 +571,11 @@ const Products = () => {
                                     />
 
                                     <span className="text-sm font-semibold text-gray-700">
-                                        {product.ratings}
+                                        {product.ratings || 0}
                                     </span>
 
                                     <span className="text-xs text-gray-400">
-                                        ({product.numReviews} reviews)
+                                        ({product.numReviews || 0} reviews)
                                     </span>
 
                                 </div>
@@ -455,12 +586,14 @@ const Products = () => {
                                     <div>
 
                                         <p className="text-xl font-extrabold text-gray-900">
+
                                             ₹{(
                                                 product.discountPrice != null &&
                                                     product.discountPrice < product.price
                                                     ? product.discountPrice
                                                     : product.price
                                             ).toLocaleString("en-IN")}
+
                                         </p>
 
                                         {product.discountPrice != null &&
@@ -481,7 +614,9 @@ const Products = () => {
                                         className="bg-violet-700 text-white p-3 rounded-xl hover:bg-violet-800 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
                                         aria-label={`Add ${product.productName} to cart`}
                                     >
+
                                         <ShoppingCart size={20} />
+
                                     </button>
 
                                 </div>

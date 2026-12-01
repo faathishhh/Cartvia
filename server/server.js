@@ -13,6 +13,11 @@ import storeSettingsRoutes from "./routes/storeSettingsRoutes.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import User from "./models/userModel.js";
+import wishlistRoutes from "./routes/wishlistRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import couponRoutes from "./routes/couponRoutes.js";
+
+
 
 
 
@@ -125,6 +130,9 @@ app.use(orderRoutes);
 app.use(categoryRoutes);
 app.use(analyticsRoutes);
 app.use(storeSettingsRoutes);
+app.use(wishlistRoutes);
+app.use(reviewRoutes);
+app.use(couponRoutes);
 
 // Local server
 if (!process.env.VERCEL) {

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -17,7 +16,6 @@ import {
 import toast from "react-hot-toast";
 import API_URL from "../config/api";
 
-
 const Cart = () => {
 
     // Cart states
@@ -34,10 +32,15 @@ const Cart = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    // Remove loading state
+    const [removingProduct, setRemovingProduct] = useState(null);
 
-    // Fetch cart
+
+    // Fetch Cart
     const fetchCart = async () => {
+
         try {
+
             setLoading(true);
             setError("");
 
@@ -65,25 +68,151 @@ const Cart = () => {
             setTotal(Number(data.total) || 0);
 
         } catch (error) {
+
             console.error("Cart Error:", error);
             setError(error.message);
+
         } finally {
+
             setLoading(false);
+
         }
+
     };
 
 
-    // Load cart when component mounts
+    // Load Cart
     useEffect(() => {
 
         fetchCart();
 
     }, []);
 
-    //remove
 
-    const handleRemoveFromCart = async (prodId) => {
+    // Show Wishlist Confirmation Popup
+    const handleRemoveFromCart = (prodId, productName) => {
+
+        if (removingProduct) return;
+
+        toast.custom((t) => (
+
+            <div className="bg-white shadow-2xl border border-gray-100 rounded-2xl p-5 w-[340px] max-w-[calc(100vw-32px)]">
+
+                <h3 className="text-gray-900 font-bold text-lg mb-2">
+                    Move to Wishlist?
+                </h3>
+
+                <p className="text-gray-500 text-sm mb-5">
+                    Do you want to move{" "}
+                    <span className="font-semibold text-violet-600">
+                        {productName}
+                    </span>{" "}
+                    to your Wishlist?
+                </p>
+
+                <div className="flex gap-3">
+
+                    <button
+                        onClick={() => {
+                            toast.dismiss(t.id);
+                            confirmRemoveFromCart(prodId, true);
+                        }}
+                        className="flex-1 bg-violet-600 hover:bg-violet-700 text-white py-2.5 rounded-xl font-semibold text-sm transition"
+                    >
+                        Move to Wishlist
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            toast.dismiss(t.id);
+                            confirmRemoveFromCart(prodId, false);
+                        }}
+                        className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-semibold text-sm transition"
+                    >
+                        Remove Only
+                    </button>
+
+                </div>
+
+            </div>
+
+        ), {
+            duration: Infinity,
+            position: "top-center",
+        });
+
+    };
+
+
+    // Process Remove Product
+    const confirmRemoveFromCart = async (prodId, moveToWishlist) => {
+
         try {
+
+            setRemovingProduct(prodId);
+
+            // If user chooses Move to Wishlist
+            if (moveToWishlist) {
+
+                // Fetch existing Wishlist
+                const wishlistRes = await fetch(`${API_URL}/wishlist`, {
+                    method: "GET",
+                    credentials: "include",
+                });
+
+                const wishlistData = await wishlistRes.json();
+
+                if (!wishlistRes.ok) {
+                    throw new Error(
+                        wishlistData.message || "Unable to fetch Wishlist"
+                    );
+                }
+
+                // Check whether product already exists
+                const alreadyExists =
+                    wishlistData.wishlist?.products?.some((product) => {
+
+                        const id =
+                            typeof product === "object"
+                                ? product._id
+                                : product;
+
+                        return String(id) === String(prodId);
+
+                    });
+
+                // Add product to Wishlist if not already present
+                if (!alreadyExists) {
+
+                    const addWishlistRes = await fetch(
+                        `${API_URL}/wishlist`,
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                            },
+                            credentials: "include",
+                            body: JSON.stringify({
+                                productId: prodId,
+                            }),
+                        }
+                    );
+
+                    const addWishlistData = await addWishlistRes.json();
+
+                    if (!addWishlistRes.ok) {
+                        throw new Error(
+                            addWishlistData.message ||
+                            "Unable to add product to Wishlist"
+                        );
+                    }
+
+                }
+
+            }
+
+
+            // Remove product from Cart
             const res = await fetch(`${API_URL}/cart/${prodId}`, {
                 method: "DELETE",
                 credentials: "include",
@@ -92,28 +221,55 @@ const Cart = () => {
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.message || "Unable to remove item");
+                throw new Error(
+                    data.message || "Unable to remove product from Cart"
+                );
             }
 
-            toast.success("Item removed from cart");
 
+            // Refresh Cart
             await fetchCart();
 
+
+            // Update Navbar Cart Count
             window.dispatchEvent(new Event("cartUpdated"));
 
+
+            if (moveToWishlist) {
+
+                // Update Navbar Wishlist Count
+                window.dispatchEvent(new Event("wishlistUpdated"));
+
+                toast.success("Product moved to Wishlist!");
+
+            } else {
+
+                toast.success("Product removed from Cart!");
+
+            }
+
         } catch (error) {
-            console.log(error);
-            toast.error(error.message);
+
+            console.error("Remove product error:", error);
+
+            toast.error(
+                error.message || "Unable to remove product"
+            );
+
+        } finally {
+
+            setRemovingProduct(null);
+
         }
+
     };
 
-    
 
-
-    //update quantity
-
+    // Update Quantity
     const handleUpdateQuantity = async (prodId, action) => {
+
         try {
+
             const res = await fetch(
                 `${API_URL}/cart/${prodId}/${action}`,
                 {
@@ -125,7 +281,9 @@ const Cart = () => {
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.message || "Unable to update quantity");
+                throw new Error(
+                    data.message || "Unable to update quantity"
+                );
             }
 
             await fetchCart();
@@ -133,19 +291,24 @@ const Cart = () => {
             window.dispatchEvent(new Event("cartUpdated"));
 
         } catch (error) {
+
             console.log(error);
             toast.error(error.message);
+
         }
+
     };
 
 
-    // Format currency
+    // Format Currency
     const formatPrice = (price) => {
+
         return `₹${Number(price || 0).toLocaleString("en-IN")}`;
+
     };
 
 
-    // Loading screen
+    // Loading Screen
     if (loading) {
 
         return (
@@ -169,7 +332,7 @@ const Cart = () => {
     }
 
 
-    // Error screen
+    // Error Screen
     if (error) {
 
         return (
@@ -203,7 +366,7 @@ const Cart = () => {
     }
 
 
-    // Empty cart
+    // Empty Cart
     if (cartItems.length === 0) {
 
         return (
@@ -253,9 +416,7 @@ const Cart = () => {
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-
                 {/* Page Header */}
-
                 <div className="mb-10">
 
                     <Link
@@ -277,12 +438,9 @@ const Cart = () => {
                 </div>
 
 
-
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-
                     {/* Cart Products */}
-
                     <div className="lg:col-span-2 space-y-5">
 
                         {cartItems.map((item) => {
@@ -298,6 +456,7 @@ const Cart = () => {
                                         key={item._id}
                                         className="bg-white p-6 rounded-2xl border border-gray-100"
                                     >
+
                                         <p className="text-red-500">
                                             Product information is unavailable.
                                         </p>
@@ -318,9 +477,7 @@ const Cart = () => {
 
                                     <div className="flex flex-col sm:flex-row gap-5">
 
-
                                         {/* Product Image */}
-
                                         <div className="w-full sm:w-36 h-40 bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
 
                                             {product.images?.length > 0 ? (
@@ -347,9 +504,7 @@ const Cart = () => {
                                         </div>
 
 
-
                                         {/* Product Information */}
-
                                         <div className="flex-1 flex flex-col justify-between">
 
                                             <div>
@@ -361,12 +516,36 @@ const Cart = () => {
                                                 <h3 className="text-lg font-bold text-gray-800">
                                                     {product.productName}
                                                 </h3>
+
+                                                {/* Remove Button */}
                                                 <button
-                                                    onClick={() => handleRemoveFromCart(product._id)}
-                                                    className="flex items-center gap-2 text-red-500 hover:text-red-700 text-sm font-semibold mt-3 transition"
+                                                    onClick={() =>
+                                                        handleRemoveFromCart(
+                                                            product._id,
+                                                            product.productName
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        removingProduct === product._id
+                                                    }
+                                                    className="flex items-center gap-2 text-red-500 hover:text-red-700 disabled:opacity-50 text-sm font-semibold mt-3 transition"
                                                 >
-                                                    <Trash2 size={17} />
-                                                    Remove
+
+                                                    {removingProduct === product._id ? (
+
+                                                        <span className="animate-spin rounded-full h-4 w-4 border-2 border-red-500 border-t-transparent"></span>
+
+                                                    ) : (
+
+                                                        <Trash2 size={17} />
+
+                                                    )}
+
+                                                    {removingProduct === product._id
+                                                        ? "Removing..."
+                                                        : "Remove"
+                                                    }
+
                                                 </button>
 
                                                 <p className="text-sm text-gray-500 mt-2">
@@ -376,9 +555,7 @@ const Cart = () => {
                                             </div>
 
 
-
                                             {/* Quantity and Price */}
-
                                             <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
 
                                                 <div>
@@ -392,8 +569,12 @@ const Cart = () => {
                                                         {/* Decrease Quantity */}
                                                         <button
                                                             className="p-2 text-gray-600 hover:bg-violet-100 hover:text-violet-700 transition"
-
-                                                            onClick={() => handleUpdateQuantity(item.product._id, "decrement")}
+                                                            onClick={() =>
+                                                                handleUpdateQuantity(
+                                                                    item.product._id,
+                                                                    "decrement"
+                                                                )
+                                                            }
                                                         >
                                                             <Minus size={17} />
                                                         </button>
@@ -406,7 +587,12 @@ const Cart = () => {
                                                         {/* Increase Quantity */}
                                                         <button
                                                             className="p-2 text-gray-600 hover:bg-violet-100 hover:text-violet-700 transition"
-                                                            onClick={() => handleUpdateQuantity(item.product._id, "increment")}
+                                                            onClick={() =>
+                                                                handleUpdateQuantity(
+                                                                    item.product._id,
+                                                                    "increment"
+                                                                )
+                                                            }
                                                         >
                                                             <Plus size={17} />
                                                         </button>
@@ -419,7 +605,9 @@ const Cart = () => {
                                                 <div className="text-right">
 
                                                     <p className="text-xl font-bold text-gray-900">
-                                                        {formatPrice(item.price * item.quantity)}
+                                                        {formatPrice(
+                                                            item.price * item.quantity
+                                                        )}
                                                     </p>
 
                                                     <p className="text-sm text-gray-500 mt-1">
@@ -443,10 +631,7 @@ const Cart = () => {
                     </div>
 
 
-
-
                     {/* Order Summary */}
-
                     <div className="lg:col-span-1">
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-24">
@@ -456,9 +641,7 @@ const Cart = () => {
                             </h2>
 
 
-
                             {/* Subtotal */}
-
                             <div className="flex justify-between mb-4">
 
                                 <span className="text-gray-500">
@@ -472,9 +655,7 @@ const Cart = () => {
                             </div>
 
 
-
                             {/* Original Total */}
-
                             <div className="flex justify-between mb-4">
 
                                 <span className="text-gray-500">
@@ -488,9 +669,7 @@ const Cart = () => {
                             </div>
 
 
-
                             {/* Savings */}
-
                             <div className="flex justify-between mb-4">
 
                                 <span className="text-gray-500">
@@ -504,9 +683,7 @@ const Cart = () => {
                             </div>
 
 
-
                             {/* Delivery */}
-
                             <div className="flex justify-between mb-4">
 
                                 <span className="text-gray-500">
@@ -514,24 +691,19 @@ const Cart = () => {
                                 </span>
 
                                 <span className="font-semibold text-gray-800">
-
                                     {delivery === 0
                                         ? "FREE"
                                         : formatPrice(delivery)
                                     }
-
                                 </span>
 
                             </div>
 
 
-
                             <div className="border-t border-gray-200 my-5"></div>
 
 
-
                             {/* Final Total */}
-
                             <div className="flex justify-between items-center mb-6">
 
                                 <span className="text-lg font-bold text-gray-900">
@@ -545,7 +717,6 @@ const Cart = () => {
                             </div>
 
 
-
                             {/* Checkout Button */}
                             <Link
                                 to="/checkout"
@@ -556,7 +727,6 @@ const Cart = () => {
 
 
                             {/* Benefits */}
-
                             <div className="mt-7 space-y-4">
 
                                 <div className="flex items-center gap-3 text-sm text-gray-500">

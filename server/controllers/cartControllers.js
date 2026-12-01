@@ -1,83 +1,125 @@
 import Product from "../models/productsModel.js";
-import Cart from "../models/cartModel.js"
+import Cart from "../models/cartModel.js";
 
 
-
+// ==========================================
+// ADD PRODUCT TO CART
+// ==========================================
 
 export const addToCart = async (req, res) => {
-
     try {
+        const userId = req.user._id;
 
-        const user = req.user;
+        // Accept productId from frontend
+        const { productId, id, quantity = 1 } = req.body;
 
-        const { id, price, quantity = 1 } = req.body;
-        console.log(id, price);
-        const isCartExist = await Cart.findOne({ user: user._id });
+        const productID = productId || id;
 
-        if (!isCartExist) {
-
-            const newCart = await Cart.create({
-                user: user._id,
-                items: [{
-                    product: id,
-                    price: price,
-                    quantity: quantity
-                }],
-                totalPrice: price * quantity
+        if (!productID) {
+            return res.status(400).json({
+                success: false,
+                message: "Product ID is required",
             });
-            return res.status(201).json({ success: true, message: "Item added to cart", newCart })
-
         }
 
-        const isProductExist = isCartExist.items.some((item) => item.product == id);
-
-        if (!isProductExist) {
-
-            isCartExist.items.push({
-                product: id,
-                price: price,
-                quantity: quantity
+        if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid product quantity",
             });
-            isCartExist.totalPrice = isCartExist.items.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-            await isCartExist.save()
-            return res.status(201).json({ success: true, message: "Item added to cart", isCartExist })
         }
 
-        isCartExist.items = isCartExist.items.map((item) => {
-            if (item.product == id) {
-               item.quantity += quantity;
-            }
-            return item
+        // Find product
+        const product = await Product.findById(productID);
 
-        })
-        isCartExist.totalPrice = isCartExist.items.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-        await isCartExist.save()
-        return res.status(201).json({ success: true, message: "Item added to cart", isCartExist })
+        if (!product) {
+            return res.status(404).json({
+                success: false,
+                message: "Product not found",
+            });
+        }
 
+        // Calculate actual selling price
+        const price =
+            product.discountPrice != null &&
+                product.discountPrice < product.price
+                ? product.discountPrice
+                : product.price;
+
+        // Find user's cart
+        let cart = await Cart.findOne({
+            user: userId,
+        });
+
+        // Create new cart if it doesn't exist
+        if (!cart) {
+            cart = await Cart.create({
+                user: userId,
+                items: [
+                    {
+                        product: productID,
+                        price,
+                        quantity: Number(quantity),
+                    },
+                ],
+                totalPrice: price * Number(quantity),
+            });
+
+            return res.status(201).json({
+                success: true,
+                message: "Product added to cart",
+                cart,
+            });
+        }
+
+        // Check if product already exists
+        const existingItem = cart.items.find(
+            (item) => item.product.toString() === productID.toString()
+        );
+
+        if (existingItem) {
+            existingItem.quantity += Number(quantity);
+        } else {
+            cart.items.push({
+                product: productID,
+                price,
+                quantity: Number(quantity),
+            });
+        }
+
+        // Recalculate cart total
+        cart.totalPrice = cart.items.reduce(
+            (total, item) => total + item.price * item.quantity,
+            0
+        );
+
+        await cart.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Product added to cart",
+            cart,
+        });
 
     } catch (error) {
+        console.error("Add to cart error:", error);
 
-        res.status(500).json({ error: error.message, success: false })
-
-
-
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
-
-}
-
+};
 
 
-
-
-
-
-
-
+// ==========================================
+// GET USER CART
+// ==========================================
 
 export const getUserCart = async (req, res) => {
     try {
         const userCart = await Cart.findOne({
-            user: req.user._id
+            user: req.user._id,
         }).populate("items.product");
 
         if (!userCart || userCart.items.length === 0) {
@@ -88,18 +130,20 @@ export const getUserCart = async (req, res) => {
                 originalTotal: 0,
                 savings: 0,
                 delivery: 0,
-                total: 0
+                total: 0,
             });
         }
 
         const subtotal = userCart.items.reduce(
-            (acc, item) => acc + item.price * item.quantity,
+            (total, item) =>
+                total + item.price * item.quantity,
             0
         );
 
         const originalTotal = userCart.items.reduce(
-            (acc, item) => {
-                return acc + ((item.product?.price ?? item.price) * item.quantity);
+            (total, item) => {
+                return total +
+                    ((item.product?.price ?? item.price) * item.quantity);
             },
             0
         );
@@ -117,7 +161,7 @@ export const getUserCart = async (req, res) => {
             originalTotal,
             savings,
             delivery,
-            total
+            total,
         });
 
     } catch (error) {
@@ -125,67 +169,128 @@ export const getUserCart = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: error.message,
         });
     }
 };
 
 
+// ==========================================
+// REMOVE PRODUCT FROM CART
+// ==========================================
+
 export const removeFromCart = async (req, res) => {
     try {
+        const { prodId } = req.params;
 
-
-        const { prodId } = req.params
-
-        const userCart = await Cart.findOne({ user: req.user._id })
-        userCart.items = userCart.items.filter((item) => item.product != prodId)
-        userCart.totalPrice = userCart.items.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-        await userCart.save()
-        res.status(200).json({ message: "item removed", success: true })
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: error.message
+        const userCart = await Cart.findOne({
+            user: req.user._id,
         });
 
+        if (!userCart) {
+            return res.status(404).json({
+                success: false,
+                message: "Cart not found",
+            });
+        }
+
+        userCart.items = userCart.items.filter(
+            (item) => item.product.toString() !== prodId
+        );
+
+        userCart.totalPrice = userCart.items.reduce(
+            (total, item) =>
+                total + item.price * item.quantity,
+            0
+        );
+
+        await userCart.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Product removed from cart",
+        });
+
+    } catch (error) {
+        console.error("Remove cart error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
-}
+};
 
 
+// ==========================================
+// UPDATE PRODUCT QUANTITY
+// ==========================================
 
 export const updateQuantity = async (req, res) => {
     try {
+        const { prodId, action } = req.params;
 
-        const { prodId, action } = req.params
+        if (!["increment", "decrement"].includes(action)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid quantity action",
+            });
+        }
 
-        const userCart = await Cart.findOne({ user: req.user._id })
-
-        userCart.items = userCart.items.map((item) => {
-            if (item.product == prodId) {
-                if (action === "increment") {
-                    item.quantity += 1
-                }
-                else {
-                    item.quantity -= 1
-                }
-            }
-            return item
-        })
-
-        userCart.totalPrice = userCart.items.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-
-        await userCart.save()
-        res.status(200).json({ message: "item updated", success: true })
-
-
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: error.message
+        const userCart = await Cart.findOne({
+            user: req.user._id,
         });
 
+        if (!userCart) {
+            return res.status(404).json({
+                success: false,
+                message: "Cart not found",
+            });
+        }
 
+        const item = userCart.items.find(
+            (item) => item.product.toString() === prodId
+        );
+
+        if (!item) {
+            return res.status(404).json({
+                success: false,
+                message: "Product not found in cart",
+            });
+        }
+
+        if (action === "increment") {
+            item.quantity += 1;
+        } else {
+            if (item.quantity <= 1) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Minimum quantity is 1",
+                });
+            }
+
+            item.quantity -= 1;
+        }
+
+        userCart.totalPrice = userCart.items.reduce(
+            (total, item) =>
+                total + item.price * item.quantity,
+            0
+        );
+
+        await userCart.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Cart quantity updated",
+        });
+
+    } catch (error) {
+        console.error("Update quantity error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
-}
+};
